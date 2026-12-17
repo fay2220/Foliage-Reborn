@@ -1,0 +1,41 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+group = 'dev.foliagereborn'
+version = '0.7.1'
+base.archivesName = 'foliage-reborn-forge-1.20.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods {
+                foliagereborn { source sourceSets.main }
+            }
+        }
+    }
+}
+
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.20.1-47.4.20' }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+jar.finalizedBy('reobfJar')
+
+// Keep the grid checks independent of the Forge test runtime.
+sourceSets {
+    lodCheck {
+        compileClasspath = sourceSets.main.output
+        runtimeClasspath = output + compileClasspath
+    }
+}
+tasks.register('checkLod', JavaExec) {
+    group = 'verification'
+    description = 'Check section detail transitions, hysteresis and teleports.'
+    classpath = sourceSets.lodCheck.runtimeClasspath
+    mainClass = 'dev.foliagereborn.LodChecks'
+}
+check.dependsOn checkLod

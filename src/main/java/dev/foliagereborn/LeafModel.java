@@ -1,0 +1,106 @@
+package dev.foliagereborn;
+
+import java.util.List;
+import java.util.Set;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.ChunkRenderTypeSet;
+import net.minecraftforge.client.model.BakedModelWrapper;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelProperty;
+
+/** Keep transforms and particles from the original model. Replace all in-world geometry. */
+final class LeafModel extends BakedModelWrapper<BakedModel> {
+    private static final Direction[] FACES = Direction.values();
+    private static final int DOWN = 1 << Direction.DOWN.ordinal();
+    private static final ModelProperty<List<BakedQuad>> FOLIAGE = new ModelProperty<>();
+    private static final ChunkRenderTypeSet LAYERS = ChunkRenderTypeSet.of(RenderType.cutoutMipped());
+    private final SprigMeshes meshes;
+    private final Set<Block> overlap;
+
+    LeafModel(BakedModel original, SprigMeshes meshes, Set<Block> overlap) {
+        super(original);
+        this.meshes = meshes;
+        this.overlap = overlap;
+    }
+
+    @Override
+    public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state,
+                                  ModelData input) {
+        var cursor = new BlockPos.MutableBlockPos();
+        int walls = 0;
+        int leafMask = 0;
+        int logs = 0;
+        boolean openBelow = false;
+        boolean snowAbove = false;
+        for (var face : FACES) {
+            var neighbor = level.getBlockState(cursor.setWithOffset(pos, face));
+            if (neighbor.is(BlockTags.LEAVES)) leafMask |= 1 << face.ordinal();
+            if (overlap.contains(neighbor.getBlock())) continue;
+            if (face == Direction.DOWN) openBelow = neighbor.isAir();
+            if (neighbor.is(BlockTags.LOGS)) logs |= 1 << face.ordinal();
+            if (face == Direction.UP && neighbor.is(Blocks.SNOW)) {
+                snowAbove = true;
+            } else if (!neighbor.isAir()) {
+                walls |= 1 << face.ordinal();
+            }
+        }
+        // Natural spruce crowns have arms above air around the last log.
+        // Only drape under an existing arm, into the single cell below it.
+        int drapes = 0;
+        if (logs == DOWN && walls == DOWN && state.is(Blocks.SPRUCE_LEAVES)) {
+            for (var face : Direction.Plane.HORIZONTAL) {
+                if ((leafMask & (1 << face.ordinal())) == 0) continue;
+                cursor.setWithOffset(pos, face).move(Direction.DOWN);
+                if (level.getBlockState(cursor).isAir()) drapes |= 1 << face.ordinal();
+            }
+        }
+        var geometry = meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
+                openBelow, logs, drapes, ClientLod.detail(pos));
+        return input.derive().with(FOLIAGE, geometry).build();
+    }
+
+    // Vanilla's corner AO extrapolates light past the block bounds on overhanging quads.
+    // Use the terrain lightmap with a baked height and leaf density gradient.
+    @Override
+    public boolean useAmbientOcclusion(BlockState state, RenderType layer) {
+        return false;
+    }
+
+    @Override
+    public boolean useAmbientOcclusion(BlockState state) {
+        return false;
+    }
+
+    @Override
+    public boolean useAmbientOcclusion() {
+        return false;
+    }
+
+    @Override
+    public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource random, ModelData data) {
+        return LAYERS;
+    }
+
+    @Override
+    public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random,
+                                    ModelData data, RenderType layer) {
+        if (side != null || (layer != null && layer != RenderType.cutoutMipped())) return List.of();
+        var geometry = data.get(FOLIAGE);
+        return geometry == null ? meshes.preview() : geometry;
+    }
+
+    @Override
+    public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random) {
+        return getQuads(state, side, random, ModelData.EMPTY, null);
+    }
+}

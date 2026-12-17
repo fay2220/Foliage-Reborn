@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="foliagereborn"
+version="0.7.1"
+displayName="Foliage Reborn"
+displayTest="IGNORE_ALL_VERSION"
+description='''Layered oak, birch and spruce foliage with distance-based detail, vanilla leaf tints and snow-covered crowns.'''
+
+[[dependencies.foliagereborn]]
+modId="forge"
+mandatory=true
+versionRange="[47.3.0,48)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.foliagereborn]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="CLIENT"
