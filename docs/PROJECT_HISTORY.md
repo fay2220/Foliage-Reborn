@@ -22,6 +22,20 @@ At full detail, exposed leaves normally retain four corner folds and two center 
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
 
+## Phases 7 and 9, contact and settings in v0.10.0
+
+The user selected nearby player and mob response and a Forge client file with an in-game menu. Geometry, sprite masks, biome tint, log joins and LOD are unchanged. Once per client tick, ClientContacts samples the movement and dimensions of nearby players and mobs. Spectators, tiny movements and jumps over two blocks per tick are excluded. ContactField holds eight recent samples total, favors nearer motion and releases old samples with a smooth decay. Coordinates stay in doubles until the camera position has been subtracted. At the default settings the radius extends 0.9 blocks past the body and movement expires in 12 ticks. Contact is a proximity effect on the rendered tips. It has no line-of-sight, collision, server or pathfinding component.
+
+The cutout vertex shader reads a fixed-size uniform array and uses the existing atlas lookup to isolate outer sprites. No geometry is rebuilt for motion. On Oculus 1.8.0 the optional mixins check for compatible decoded vertices in both terrain cutout and shadow sources. They add contact to both together in memory. Built-in wind stays off on this path. Other shader packs and versions need individual checks. The legacy disableWind system property skips all motion hooks.
+
+The Forge CLIENT spec generates `config/foliagereborn-client.toml`. The menu stages edits until Done and writes the two sections together to avoid overlapping Forge file watcher reloads. Optional key binding and UI strings are available in English and Thai. The numeric `checkContacts` task runs alongside `checkLod`.
+
+### Verification on Forge 47.4.20
+
+The release JAR ran in three isolated single-player profiles with a separate test harness. In a fixed 1080 × 660 view of six oak blocks, the harness supplied movement for an invisible pig and a remote player. With wind off, a 480 × 410 crop at (300, 80) changed by more than 12 in at least one RGB channel on 18,345 pixels for the pig and 17,239 for the player on Forge. Embeddium 0.3.31 with Oculus 1.8.0 and shaders off gave 17,897 and 16,778. Both returned to the exact resting image after release and with the corresponding switch off. A separate walk with the local player also produced live samples.
+
+With Bliss active, the three hooked pack programs reported one contact during either simulated pass and zero after recovery or with the appropriate switch off. The pack animates independently, so the pixel comparison above excludes Bliss. The test also reloaded resources and opened the Thai menu with a temporary key binding. Done, Cancel and Defaults were exercised. A cold start with players off, recovery 21 and reach 125 read back those values. Editing the file while playing did not reliably refresh values. Use the menu for live changes. Live multiplayer, other shader packs and comparative frame times remain untested.
+
 ## Phase 6, wind and weather in v0.9.0
 
 The user prioritized wind and weather ahead of the remaining species. v0.9.0 keeps the v0.8.4 geometry, textures, biome tint and LOD decisions. The client adds a vertex displacement to the stock Forge cutout-mipped program and the optional Embeddium 0.3.31 terrain program. Each hook recognizes the expected position calculation and leaves unfamiliar sources alone. The mixins target Forge 1.20.1 with both named and SRG method names. Recheck these hooks on any port.
@@ -227,7 +241,6 @@ See the approved screenshots in images/bliss.png, images/forge.png and images/un
 - Add species-specific foliage for azalea and flowering azalea. Inspect the target Minecraft version's actual block registry when adding support for later versions.
 - Give each species a distinct silhouette and texture while maintaining the approved visual density and scale. Preserve azalea flowering appearance.
 - Profile longer travel in large modpacks and measure individual section rebuild costs separately from frame time.
-- Add nearby player and mob responses with damped recovery.
 - Verify Photon and Eclipse separately. Preserve single ownership of waving across terrain and shadow passes.
 - Validate multiplayer compatibility and repeat the forest measurements across more hardware and shader packs.
 

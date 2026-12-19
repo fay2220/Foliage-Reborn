@@ -7,7 +7,9 @@
     "ProgramMixin",
     "ShaderInstanceMixin",
     "EmbeddiumSourceMixin",
-    "EmbeddiumUniformMixin"
+    "EmbeddiumUniformMixin",
+    "OculusSourceMixin",
+    "OculusUniformMixin"
   ],
   "injectors": { "defaultRequire": 0 }
 }

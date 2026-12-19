@@ -3,6 +3,7 @@ package dev.foliagereborn;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraftforge.api.distmarker.Dist;
@@ -13,15 +14,16 @@ import org.lwjgl.opengl.GL20;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Only the stock cutout shaders use this code. Shader packs own their terrain and shadow passes. */
+/** Stock wind plus leaf contact. Shader packs keep their own wind. */
 @Mod.EventBusSubscriber(modid = FoliageReborn.ID, value = Dist.CLIENT)
 public final class WindShader {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
-    private static final boolean DISABLED = Boolean.getBoolean("foliagereborn.disableWind");
+    static final boolean DISABLED = Boolean.getBoolean("foliagereborn.disableWind");
     private static final int SLOTS = 128;
     private static volatile Atlas atlas;
     private static boolean terrain;
-    private static boolean reported;
+    private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void)?\\s*\\)\\s*\\{");
+    private static final Pattern INIT = Pattern.compile("\\b_vert_init\\s*\\(\\s*\\)\\s*;");
 
     // Index the outer sprites by 64-texel tiles. The shader checks the real
     // bounds too, so neighboring atlas entries cannot inherit motion.
@@ -70,13 +72,31 @@ public final class WindShader {
         int main = source.indexOf("void main() {");
         int offset = source.indexOf(position);
         if (main < 0 || offset < main || source.contains("frWind")) return source;
+        String call = embeddium
+                ? "position += frWind(position, _vert_tex_diffuse_coord, float(_vert_tex_light_coord.y));"
+                : "pos += frWind(pos, UV0, float(UV2.y));";
+        return insert(source, main, offset + position.length(), call);
+    }
+
+    // Oculus has already translated the pack to Embeddium's vertex layout.
+    // Move the decoded vertex before the pack reads it, with built-in wind off.
+    public static String injectPack(String source) {
+        if (DISABLED || source == null || source.contains("frWind")
+                || !source.contains("_vert_position") || !source.contains("_vert_tex_diffuse_coord")
+                || !source.contains("u_RegionOffset") || !source.contains("_get_draw_translation")
+                || !source.contains("_draw_id")) return source;
+        var main = MAIN.matcher(source);
+        var init = INIT.matcher(source);
+        if (!main.find() || !init.find(main.end())) return source;
+        return insert(source, main.start(), init.end(),
+                "_vert_position += frWind(_vert_position + u_RegionOffset + _get_draw_translation(_draw_id),"
+                        + " _vert_tex_diffuse_coord, 0.0);");
+    }
+
+    private static String insert(String source, int main, int end, String call) {
         try (var stream = WindShader.class.getResourceAsStream("/assets/foliagereborn/shaders/wind.glsl")) {
             if (stream == null) return source;
             String function = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            String call = embeddium
-                    ? "position += frWind(position, _vert_tex_diffuse_coord, float(_vert_tex_light_coord.y));"
-                    : "pos += frWind(pos, UV0, float(UV2.y));";
-            int end = offset + position.length();
             return source.substring(0, main) + function + "\n" + source.substring(main, end)
                     + "\n    " + call + source.substring(end);
         } catch (IOException error) {
@@ -94,43 +114,66 @@ public final class WindShader {
     // Owned by a shader instance. A relink creates a new binding even if GL reuses the program ID.
     public static final class Binding {
         private int program, wind, eyeOffset, tiles, sprays;
+        private int distance, count, bodies, pushes, bend;
+        private final float[] positions = new float[4 * ContactField.LIMIT];
+        private final float[] impulses = new float[4 * ContactField.LIMIT];
         private Atlas uploaded;
 
         public void apply(int id) {
+            apply(id, false);
+        }
+
+        public void apply(int id, boolean pack) {
             if (DISABLED || id <= 0) return;
             if (program != id) {
                 program = id;
                 uploaded = null;
-                wind = GL20.glGetUniformLocation(id, "frWeather");
-                if (wind >= 0) {
+                count = GL20.glGetUniformLocation(id, "frCount");
+                if (count >= 0) {
+                    wind = GL20.glGetUniformLocation(id, "frWeather");
+                    distance = GL20.glGetUniformLocation(id, "frDistance");
+                    bend = GL20.glGetUniformLocation(id, "frBend");
+                    bodies = GL20.glGetUniformLocation(id, "frBodies[0]");
+                    pushes = GL20.glGetUniformLocation(id, "frPush[0]");
                     eyeOffset = GL20.glGetUniformLocation(id, "frEye");
                     tiles = GL20.glGetUniformLocation(id, "frTiles");
                     sprays = GL20.glGetUniformLocation(id, "frSprays[0]");
                 }
             }
-            if (wind < 0) return;
+            if (count < 0) return;
             Atlas current = atlas;
             var mc = Minecraft.getInstance();
             var level = mc.level;
-            if (!terrain || current == null || level == null || !level.dimensionType().hasSkyLight()) {
+            if ((!pack && !terrain) || current == null || level == null || !FoliageConfig.SPEC.isLoaded()) {
                 GL20.glUniform4f(wind, 0, 0, 0, 0);
+                GL20.glUniform1i(count, 0);
                 return;
             }
             if (uploaded != current) {
                 GL20.glUniform2f(tiles, current.width, current.height);
                 GL20.glUniform4fv(sprays, current.bounds);
                 uploaded = current;
-                if (!reported) {
-                    LOG.info("Foliage Reborn wind active on terrain program {}", id);
-                    reported = true;
-                }
+                LOG.info("Foliage Reborn interaction active on {} program {}", pack ? "pack" : "terrain", id);
             }
             float partial = mc.getFrameTime();
             var eye = mc.gameRenderer.getMainCamera().getPosition();
             // All wave frequencies are integer multiples of these two periods.
             float phase = (level.getGameTime() % 1200 + partial) * (float) (Math.PI / 600);
-            GL20.glUniform4f(wind, phase, level.getRainLevel(partial), level.getThunderLevel(partial), 1);
+            boolean weather = FoliageConfig.WEATHER.get();
+            float power = !pack && FoliageConfig.WIND.get() && level.dimensionType().hasSkyLight()
+                    ? FoliageConfig.POWER.get() / 100f : 0;
+            GL20.glUniform4f(wind, phase, weather ? level.getRainLevel(partial) : 0,
+                    weather ? level.getThunderLevel(partial) : 0, power);
+            GL20.glUniform1f(distance, FoliageConfig.DISTANCE.get());
             GL20.glUniform2f(eyeOffset, (float) (eye.x % 256), (float) (eye.z % 256));
+            int size = ClientContacts.FIELD.write(eye.x, eye.y, eye.z, partial, FoliageConfig.RECOVERY.get(),
+                    FoliageConfig.REACH.get() / 100f, positions, impulses);
+            GL20.glUniform1i(count, size);
+            if (size > 0) {
+                GL20.glUniform1f(bend, 0.0028f * FoliageConfig.BEND.get());
+                GL20.glUniform4fv(bodies, positions);
+                GL20.glUniform4fv(pushes, impulses);
+            }
         }
     }
 

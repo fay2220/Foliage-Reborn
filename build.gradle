@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = '0.9.0'
+version = '0.10.0'
 base.archivesName = 'foliage-reborn-forge-1.20.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -40,3 +40,11 @@ tasks.register('checkLod', JavaExec) {
     mainClass = 'dev.foliagereborn.LodChecks'
 }
 check.dependsOn checkLod
+
+tasks.register('checkContacts', JavaExec) {
+    group = 'verification'
+    description = 'Check contact sampling, limits, interpolation and recovery.'
+    classpath = sourceSets.lodCheck.runtimeClasspath
+    mainClass = 'dev.foliagereborn.ContactChecks'
+}
+check.dependsOn checkContacts

@@ -4,10 +4,10 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="foliagereborn"
-version="0.9.0"
+version="0.10.0"
 displayName="Foliage Reborn"
 displayTest="IGNORE_ALL_VERSION"
-description='''Layered foliage for eight tree species with weather-responsive wind, distance-based detail and snow-covered crowns.'''
+description='''Layered foliage for eight tree species with configurable wind, player and mob interaction, distance-based detail and snow-covered crowns.'''
 
 [[dependencies.foliagereborn]]
 modId="forge"

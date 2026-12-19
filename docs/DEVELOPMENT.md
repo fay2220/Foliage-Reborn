@@ -9,7 +9,7 @@
 | Java 17 | ✅ Supported |
 | Embeddium 0.3.31 | ✅ Tested |
 | Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.9.0 |
+| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.10.0 |
 | Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
 | Oak, Birch and Spruce Leaves | ✅ Supported |
 | Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
@@ -25,7 +25,14 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ## 🗺️ Roadmap
 
-### Current Build — Phase 6 wind and weather, v0.9.0
+### Current build — Phases 7 and 9, v0.10.0
+
+- [x] Bend exposed foliage near moving players and mobs and let it recover
+- [x] Expose interaction and wind settings through Forge client config and the in-game menu
+- [x] Provide English and Thai labels, tooltips and an optional shortcut
+- [x] Check sample limits, camera-relative precision and recovery with `checkContacts` during `build`
+
+### Phase 6 wind and weather, v0.9.0
 
 - [x] Animate exposed leaf tips in the stock Forge and Embeddium terrain shaders
 - [x] Increase movement in rain and thunder and fade it in low skylight and at distance
@@ -142,7 +149,6 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ### Later work
 
-- [ ] Player and mob interaction
 - [ ] Expanded shader compatibility
 
 ---
