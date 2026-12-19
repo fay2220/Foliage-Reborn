@@ -6,23 +6,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = FoliageReborn.ID, value = Dist.CLIENT)
 public final class ClientContacts {
     static final ContactField FIELD = new ContactField();
     private static ClientLevel world;
 
-    @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void tick() {
         var mc = Minecraft.getInstance();
-        while (FoliageScreen.OPEN.consumeClick()) {
-            if (mc.level != null && mc.screen == null) mc.setScreen(new FoliageScreen(null));
-        }
         if (world != mc.level) {
             world = mc.level;
             FIELD.clear();

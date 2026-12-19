@@ -46,5 +46,7 @@ final class FoliageConfig {
         return new Slider(BUILDER.comment(description).defineInRange(key, initial, min, max), min, max, step);
     }
 
+    static boolean loaded() { return SPEC.isLoaded(); }
+
     private FoliageConfig() {}
 }

@@ -6,16 +6,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.opengl.GL20;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Stock wind plus leaf contact. Shader packs keep their own wind. */
-@Mod.EventBusSubscriber(modid = FoliageReborn.ID, value = Dist.CLIENT)
 public final class WindShader {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
     static final boolean DISABLED = Boolean.getBoolean("foliagereborn.disableWind");
@@ -105,10 +100,8 @@ public final class WindShader {
         }
     }
 
-    @SubscribeEvent
-    public static void stage(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) terrain = true;
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) terrain = false;
+    public static void stage(boolean enabled) {
+        terrain = enabled;
     }
 
     // Owned by a shader instance. A relink creates a new binding even if GL reuses the program ID.
@@ -144,7 +137,7 @@ public final class WindShader {
             Atlas current = atlas;
             var mc = Minecraft.getInstance();
             var level = mc.level;
-            if ((!pack && !terrain) || current == null || level == null || !FoliageConfig.SPEC.isLoaded()) {
+            if ((!pack && !terrain) || current == null || level == null || !FoliageConfig.loaded()) {
                 GL20.glUniform4f(wind, 0, 0, 0, 0);
                 GL20.glUniform1i(count, 0);
                 return;

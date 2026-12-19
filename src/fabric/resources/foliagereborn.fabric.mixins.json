@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "dev.foliagereborn.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ResourcesMixin",
+    "LayerMixin",
+    "TerrainMixin",
+    "AtlasMixin",
+    "TickMixin",
+    "LevelMixin",
+    "KeyboardMixin",
+    "ProgramMixin",
+    "ShaderInstanceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

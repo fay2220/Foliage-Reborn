@@ -1,6 +1,6 @@
 # Foliage Reborn
 
-**v1.0.0 · Minecraft Java Edition 1.20.1 and 1.21.1 · Forge · Client-side**
+**v1.0.0 · Minecraft Java Edition 1.20.1 and 1.21.1 · Forge and Fabric · Client-side**
 
 Foliage Reborn gives eight kinds of trees fuller, layered leaves in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
@@ -10,14 +10,15 @@ Foliage Reborn gives eight kinds of trees fuller, layered leaves in Minecraft’
 
 ## How to install
 
-Choose the JAR matching your Minecraft profile. These are the tested Forge builds.
+Choose the JAR matching your Minecraft profile. Use only one loader and one matching JAR.
 
-| Minecraft | Forge | Java | JAR |
+| Minecraft | Loader | Java | JAR |
 | --- | --- | --- | --- |
-| 1.20.1 | 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.0.0.jar` |
-| 1.21.1 | 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.0.0.jar` |
+| 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.0.0.jar` |
+| 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.0.0.jar` |
+| 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.0.0.jar` |
 
-Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profile’s `mods` folder. Launch the Forge profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
+Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profile’s `mods` folder. Launch the matching profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
 
 ## Try it in your world
 
@@ -27,7 +28,7 @@ The mod changes only what you see. Leaf blocks behave and drop items as usual. N
 
 ## Shape your trees
 
-Open **Mods → Foliage Reborn → Config → Canopy settings**. The first five controls affect all eight species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
+On Fabric, press **F8** in a world. On Forge, open **Mods → Foliage Reborn → Config**. Select **Canopy settings**. The first five controls affect all eight species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -44,11 +45,13 @@ Open **Mods → Foliage Reborn → Config → Canopy settings**. The first five 
 
 Walk along a hedge or lead an animal past it. The outer leaves bend as you brush against them and settle back in about 0.6 seconds by default. The effect also follows other players. Spectators leave the foliage still.
 
-Open **Mods → Foliage Reborn → Config**. To open the same menu while playing, assign **Foliage Reborn settings** under **Options → Controls → Key Binds → Miscellaneous**. The shortcut starts unbound.
+On Fabric, press **F8**. On Forge, open **Mods → Foliage Reborn → Config**. To open the same menu while playing, assign **Foliage Reborn settings** under **Options → Controls → Key Binds → Miscellaneous**. The shortcut starts unbound.
 
 - Toggle **Players** and **Mobs** separately. **Bend** controls how far the tips move. **Reach** extends the effect beyond the body, with 100% equal to one block.
 - **Recovery** sets how long the movement lasts in ticks, with 20 ticks per second. **Tracking** limits how far from the camera the mod looks for movement.
 - Choose **Done** to apply and save. **Cancel** discards edits. To restore the original settings, choose **Defaults** and then **Done**.
+
+Fabric saves settings in `config/foliagereborn.properties`. Close the game before editing this file. Fabric API is optional. The Fabric build was tested with the standard Minecraft renderer. Sodium and Iris may bypass the rendering hooks and have not been verified.
 
 You can also close the game and edit `config/foliagereborn-client.toml` in your Forge profile after the first launch. The file lists each setting and its range under `[interaction]`, `[wind]` and `[canopy]`.
 
