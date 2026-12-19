@@ -1,0 +1,35 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+group = 'dev.foliagereborn'
+version = '1.0.1'
+base.archivesName = 'foliage-reborn-neoforge-1.21.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def prepare = tasks.register('prepareAdapters', Exec) {
+    workingDir '..'
+    commandLine 'python', 'tools/PrepareNeoForge.py', 'build/neoforge/sources'
+    inputs.dir '../src/main/java'
+    inputs.dir '../src/mc1.21.1/java'
+    inputs.file '../tools/PrepareNeoForge.py'
+    outputs.dir '../build/neoforge/sources'
+}
+
+sourceSets.main {
+    java.srcDirs = ['../build/neoforge/sources']
+    resources.srcDirs = ['../src/neoforge/resources']
+}
+compileJava.dependsOn prepare
+processResources {
+    from('../src/main/resources') {
+        include 'assets/**', 'foliagereborn.mixins.json'
+    }
+}
+neoForge {
+    version = '21.1.247'
+    runs { client { client() } }
+    mods { foliagereborn { sourceSet sourceSets.main } }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

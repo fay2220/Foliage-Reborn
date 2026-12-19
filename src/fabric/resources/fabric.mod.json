@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "foliagereborn",
   "name": "Foliage Reborn",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "environment": "client",
   "mixins": [
     "foliagereborn.fabric.mixins.json"

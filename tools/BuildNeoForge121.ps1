@@ -1,0 +1,30 @@
+# Build against a locally installed NeoForge 21.1.247 client.
+param([Parameter(Mandatory)][string]$Install, [string]$Jdk = $env:JAVA_HOME)
+$ErrorActionPreference = 'Stop'
+$Install = (Resolve-Path $Install).Path
+Set-Location "$PSScriptRoot/.."
+$paths = [ordered]@{}
+foreach ($id in 'neoforge-21.1.247','1.21.1') {
+    $profile = Get-Content "$Install/versions/$id/$id.json" -Raw | ConvertFrom-Json
+    foreach ($entry in $profile.libraries) {
+        $artifact = $entry.downloads.artifact.path
+        if (!$artifact -or !$artifact.EndsWith('.jar')) { continue }
+        $key = $entry.name
+        $file = "$Install/libraries/$artifact"
+        if (!$paths.Contains($key) -and (Test-Path $file)) { $paths[$key] = $file }
+    }
+}
+$cp = ($paths.Values -join ';') +
+    ";$Install/libraries/net/neoforged/neoforge/21.1.247/neoforge-21.1.247-client.jar" +
+    ";$Install/libraries/net/neoforged/neoforge/21.1.247/neoforge-21.1.247-universal.jar" +
+    ";$Install/libraries/net/minecraft/client/1.21.1-20240808.144430/client-1.21.1-20240808.144430-srg.jar"
+$out = "build/neoforge"
+$stage = "$out/stage-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Force "$stage/classes","$out/libs" | Out-Null
+python tools/PrepareNeoForge.py "$stage/java"
+if ($LASTEXITCODE) { throw 'Source preparation failed' }
+$files = (Get-ChildItem "$stage/java" -Recurse -File -Filter *.java).FullName
+& "$Jdk/bin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp $cp -d "$stage/classes" $files
+if ($LASTEXITCODE) { throw 'Compilation failed' }
+& "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-1.0.1.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C src/neoforge/resources .
+if ($LASTEXITCODE) { throw 'JAR creation failed' }

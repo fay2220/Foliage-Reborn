@@ -3,6 +3,9 @@
   "package": "dev.foliagereborn.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
+    "EmbeddiumSourceMixin",
+    "EmbeddiumUniformMixin",
+    "SodiumContextMixin",
     "ResourcesMixin",
     "LayerMixin",
     "TerrainMixin",
