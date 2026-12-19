@@ -54,18 +54,24 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
                 walls |= 1 << face.ordinal();
             }
         }
-        // Natural spruce crowns have arms above air around the last log.
-        // Only drape under an existing arm, into the single cell below it.
+        // A spray can curl around a log edge only if its path is open on
+        // the leaf side and the adjoining cell beside the log is air.
         int drapes = 0;
-        if (logs == DOWN && walls == DOWN && state.is(Blocks.SPRUCE_LEAVES)) {
-            for (var face : Direction.Plane.HORIZONTAL) {
-                if ((leafMask & (1 << face.ordinal())) == 0) continue;
-                cursor.setWithOffset(pos, face).move(Direction.DOWN);
-                if (level.getBlockState(cursor).isAir()) drapes |= 1 << face.ordinal();
+        int edges = 0;
+        boolean spruceTip = logs == DOWN && walls == DOWN && state.is(Blocks.SPRUCE_LEAVES);
+        if (Integer.bitCount(logs) == 1 && (!snowAbove || spruceTip)) {
+            var log = FACES[Integer.numberOfTrailingZeros(logs)];
+            for (var face : FACES) {
+                int bit = 1 << face.ordinal();
+                if (face.getAxis() == log.getAxis() || (walls & bit) != 0) continue;
+                cursor.setWithOffset(pos, log).move(face);
+                if (!level.getBlockState(cursor).isAir()) continue;
+                if (spruceTip && (leafMask & bit) != 0) drapes |= bit;
+                else if (!snowAbove) edges |= bit;
             }
         }
         var geometry = meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
-                openBelow, logs, drapes, ClientLod.detail(pos));
+                openBelow, logs, drapes, edges, ClientLod.detail(pos));
         return input.derive().with(FOLIAGE, geometry).build();
     }
 

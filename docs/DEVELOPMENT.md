@@ -9,10 +9,11 @@
 | Java 17 | ✅ Supported |
 | Embeddium 0.3.31 | ✅ Tested |
 | Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.7.1 |
+| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.8.3 |
 | Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
 | Oak, Birch and Spruce Leaves | ✅ Supported |
-| Other Leaf Types | 🚧 Planned |
+| Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
+| Azalea and Flowering Azalea Leaves | 🚧 Planned |
 | Photon Shader | 📋 Pending testing |
 | Eclipse Shader | 📋 Pending testing |
 
@@ -24,7 +25,31 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ## 🗺️ Roadmap
 
-### Current Build — v0.7.1
+### Current Build — v0.8.3
+
+- [x] Vary the height and direction of each corner spray independently of texture selection
+- [x] Move existing decorations across horizontal seams in stacked foliage
+- [x] Compare one-block repetition from the side and below on oak and spruce
+
+### v0.8.2
+
+- [x] Add three original 64 × 64 cutouts per species for all eight supported leaves
+- [x] Reuse the 16 existing profiles and keep core, snow and log attachment sprites intact
+- [x] Compare sprite selection before and after a resource reload
+
+### v0.8.1
+
+- [x] Compare log face visibility against vanilla leaves and a stone control
+- [x] Curl foliage around exposed log edges with clearance checks
+- [x] Break up cherry ridges with smaller blossom clusters and vary the outer oak sprays
+
+### v0.8.0
+
+- [x] Give jungle, acacia, dark oak, mangrove and cherry their own textures and silhouettes
+- [x] Keep biome tint on green leaves and use the blossom colors directly for cherry
+- [x] Reuse log contacts, snow handling and all three detail levels
+
+### v0.7.1
 
 - [x] Widen the contact between foliage and logs on all six faces for oak, birch and spruce
 - [x] Keep the existing textures, distance thresholds and 32-quad limit
@@ -96,14 +121,14 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 - [x] Support biome-based coloring
 - [x] Test with Bliss Shader
 
-### Future Updates
+### Proposed next phase — complete the vanilla leaf set
 
-- [ ] Jungle Leaves
-- [ ] Acacia Leaves
-- [ ] Dark Oak Leaves
-- [ ] Mangrove Leaves
-- [ ] Cherry Leaves
-- [ ] Azalea and Flowering Azalea Leaves
+- [ ] Give azalea and flowering azalea distinct shapes and preserve the pink flowers
+- [ ] Verify all ten types together at each detail level, with shaders off and with Bliss
+- [ ] Measure frame times and section rebuilds during travel through dense forests
+
+### Later work
+
 - [ ] Dynamic wind animation
 - [ ] Weather-responsive foliage
 - [ ] Player and mob interaction
@@ -117,7 +142,7 @@ The client measures the 3D distance from the camera to the center of each 16 × 
 
 | Detail | Moving closer | Moving away | Ordinary exposed leaf block |
 |---|---|---|---|
-| Full | Within 48 blocks | Through 56 blocks | 24–32 quads, identical to v0.6.0 |
+| Full | Within 48 blocks | Through 56 blocks | 24–32 quads, six to eight folds |
 | Medium | Within 80 blocks | Through 88 blocks | 24 quads, six folds |
 | Far | Beyond 80 blocks | Beyond 88 blocks | 12 quads, six double-sided planes |
 
@@ -150,6 +175,8 @@ sh gradlew build
 ```
 
 The compiled mod will be generated in `build/libs/`.
+
+Run `java tools/GenerateSprays.java` from the project root to regenerate the 24 optional fork, fan and spire sprites and their particle models. This overwrites those files. The build uses the checked-in PNGs directly.
 
 The build includes `checkLod`, a standalone Java check for section changes, threshold crossings, negative coordinates and teleports. Run it separately with `.\gradlew.bat checkLod` on Windows or `sh gradlew checkLod` on macOS and Linux.
 

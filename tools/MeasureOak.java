@@ -3,11 +3,10 @@ import java.io.IOException;
 import java.util.Locale;
 import javax.imageio.ImageIO;
 
-/** Run with Java 17 on the fixed, shader-free 10 x 6 overhead panel captures. */
+/** Measure the fixed shader-free overhead panel or the two-layer wall (--side). */
 public class MeasureOak {
     // Screen height / 2 times the vertical projection scale divided by camera distance.
     private static final double PITCH = 330 * 1.2571725 / 7;
-    private static final int LAG = (int) Math.round(PITCH);
 
     // Pearson correlation between overlapping parts of the binary mask, without wrapping.
     private static double correlation(boolean[][] mask, int dx, int dy) {
@@ -55,30 +54,36 @@ public class MeasureOak {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length == 0) throw new IllegalArgumentException("Pass one or more 1080 x 660 panel PNGs");
-        int width = 2 * (int) Math.round(5 * PITCH);
-        int height = 2 * (int) Math.round(3 * PITCH);
-        System.out.println("image,sky_pixels,total_pixels,sky_percent,rho_x,rho_z,mean,gaps_ge_100px");
-        for (String path : args) {
-            var file = new File(path);
+        boolean side = args.length > 0 && args[0].equals("--side");
+        int first = side ? 1 : 0;
+        if (args.length == first) throw new IllegalArgumentException("Pass one or more 1080 x 660 panel PNGs");
+        // The wall midpoint is 9.5 blocks away. Exclude the ground and outer silhouette.
+        int lag = (int) Math.round(side ? 330 * 1.2571725 / 9.5 : PITCH);
+        int width = side ? 730 : 2 * (int) Math.round(5 * PITCH);
+        int height = side ? 276 : 2 * (int) Math.round(3 * PITCH);
+        int top = side ? 125 : (660 - height) / 2;
+        System.out.printf("image,sky_pixels,total_pixels,sky_percent,rho_x,rho_%s,mean,gaps_ge_100px%n", side ? "y" : "z");
+        for (int i = first; i < args.length; i++) {
+            var file = new File(args[i]);
             var image = ImageIO.read(file);
             if (image == null || image.getWidth() != 1080 || image.getHeight() != 660) {
-                throw new IllegalArgumentException("Unexpected image or camera resolution in " + path);
+                throw new IllegalArgumentException("Unexpected image or camera resolution in " + file);
             }
             boolean[][] sky = new boolean[height][width];
             int count = 0;
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    int rgb = image.getRGB(x + (1080 - width) / 2, y + (660 - height) / 2);
+                    int rgb = image.getRGB(x + (1080 - width) / 2, y + top);
                     int green = (rgb >>> 8) & 255, blue = rgb & 255;
                     // Include white clouds and the sun as visible sky.
                     sky[y][x] = blue >= 155 && blue >= green - 8;
                     if (sky[y][x]) count++;
                 }
             }
-            double x = correlation(sky, LAG, 0), z = correlation(sky, 0, LAG);
+            double x = correlation(sky, lag, 0), vertical = correlation(sky, 0, lag);
             System.out.printf(Locale.ROOT, "%s,%d,%d,%.4f,%.6f,%.6f,%.6f,%d%n", file.getName(),
-                    count, width * height, 100.0 * count / (width * height), x, z, (x + z) / 2, largeGaps(sky));
+                    count, width * height, 100.0 * count / (width * height), x, vertical,
+                    (x + vertical) / 2, largeGaps(sky));
         }
     }
 }

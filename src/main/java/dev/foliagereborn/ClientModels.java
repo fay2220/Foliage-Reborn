@@ -1,6 +1,9 @@
 package dev.foliagereborn;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -25,9 +28,18 @@ public final class ClientModels {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
 
     // Keep Oak's existing resource names so texture overrides still resolve.
-    private record Species(Block block, SprigMeshes.Style style, ResourceLocation spray, ResourceLocation crown) {
+    private record Species(Block block, SprigMeshes.Style style, ResourceLocation spray, ResourceLocation crown,
+                           List<ResourceLocation> extras) {
         Species(Block block, SprigMeshes.Style style, String prefix) {
-            this(block, style, model(prefix + "leaf"), model(prefix + "crown"));
+            this(block, style, model(prefix + "leaf"), model(prefix + "crown"),
+                    extras(prefix.isEmpty() ? "oak_" : prefix));
+        }
+
+        private static List<ResourceLocation> extras(String prefix) {
+            var names = new ArrayList<ResourceLocation>();
+            if (prefix.equals("oak_")) names.add(model("oak_twig"));
+            for (String shape : List.of("fork", "fan", "spire")) names.add(model(prefix + shape));
+            return List.copyOf(names);
         }
 
         private static ResourceLocation model(String name) {
@@ -38,7 +50,12 @@ public final class ClientModels {
     private static final Species[] SPECIES = {
             new Species(Blocks.OAK_LEAVES, SprigMeshes.Style.OAK, ""),
             new Species(Blocks.BIRCH_LEAVES, SprigMeshes.Style.BIRCH, "birch_"),
-            new Species(Blocks.SPRUCE_LEAVES, SprigMeshes.Style.SPRUCE, "spruce_")
+            new Species(Blocks.SPRUCE_LEAVES, SprigMeshes.Style.SPRUCE, "spruce_"),
+            new Species(Blocks.JUNGLE_LEAVES, SprigMeshes.Style.JUNGLE, "jungle_"),
+            new Species(Blocks.ACACIA_LEAVES, SprigMeshes.Style.ACACIA, "acacia_"),
+            new Species(Blocks.DARK_OAK_LEAVES, SprigMeshes.Style.DARK_OAK, "dark_oak_"),
+            new Species(Blocks.MANGROVE_LEAVES, SprigMeshes.Style.MANGROVE, "mangrove_"),
+            new Species(Blocks.CHERRY_LEAVES, SprigMeshes.Style.CHERRY, "cherry_")
     };
 
     static boolean supports(BlockState state) {
@@ -53,6 +70,7 @@ public final class ClientModels {
         for (var species : SPECIES) {
             event.register(species.spray());
             event.register(species.crown());
+            species.extras().forEach(event::register);
         }
     }
 
@@ -67,13 +85,24 @@ public final class ClientModels {
                 LOG.warn("Foliage Reborn sprites unavailable for {}, retaining original models", species.block());
                 continue;
             }
-            active.put(species.block(), new SprigMeshes(species.style(), spray, crown));
+            var outer = new ArrayList<TextureAtlasSprite>();
+            outer.add(spray);
+            for (var id : species.extras()) {
+                var extra = sprite(models.get(id));
+                if (extra != null && !outer.contains(extra)) outer.add(extra);
+            }
+            active.put(species.block(), new SprigMeshes(species.style(), crown, outer));
         }
-        // Retain Oak's original bounds. New species can reach across a mixed
-        // seam, but only into leaves with textures available on this reload.
+        // Keep v0.7.1 wall masks for existing leaves, even in mixed builds.
+        // Let the new foliage reach across the seam from its own side.
         var supported = Set.copyOf(active.keySet());
-        active.forEach((block, meshes) -> wrap(models, block, meshes,
-                block == Blocks.OAK_LEAVES ? Set.of(block) : supported));
+        var original = new HashSet<>(Set.of(Blocks.OAK_LEAVES, Blocks.BIRCH_LEAVES, Blocks.SPRUCE_LEAVES));
+        original.retainAll(supported);
+        var previous = Set.copyOf(original);
+        active.forEach((block, meshes) -> {
+            var overlap = previous.contains(block) ? previous : supported;
+            wrap(models, block, meshes, block == Blocks.OAK_LEAVES ? Set.of(block) : overlap);
+        });
     }
 
     private static TextureAtlasSprite sprite(BakedModel model) {
@@ -95,7 +124,7 @@ public final class ClientModels {
                 count++;
             }
         }
-        LOG.info("Foliage Reborn wrapped {} {} states with {} variants per panel",
-                count, block, SprigMeshes.VARIANTS);
+        LOG.info("Foliage Reborn wrapped {} {} states with {} corner profiles",
+                count, block, SprigMeshes.CORNER_PROFILES);
     }
 }

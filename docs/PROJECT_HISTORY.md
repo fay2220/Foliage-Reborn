@@ -16,11 +16,58 @@ Foliage Reborn is a Minecraft Java client-side Forge mod that replaces cubic lea
 
 ## Current implementation
 
-ClientModels wraps oak, birch and spruce block models during atlas baking. Each species has its own sprite pair, baked-model identity map and SprigMeshes cache. If either sprite is missing, the affected species keeps its original models. LeafModel (formerly OakModel) checks the six direct neighbors for walls, leaves and logs. Spruce crowns above logs also check clearance as described below. SprigMeshes selects the geometry during chunk rebuild. Each position hash selects one of 16 variants per slot. The atlas-local cache uses the slot, variant, six wall bits, four shade bands and a flat-panel flag. Optional canopy lighting adds at most nine horizontal exposure cases. The primary and secondary log pairs each reuse one wall-independent entry per direction, variant and lighting case. No coordinates enter the mesh keys.
+ClientModels wraps oak, birch, spruce, jungle, acacia, dark oak, mangrove and cherry block models during atlas baking. Each species has its own required sprite pair, optional outer sprays, baked-model identity map and SprigMeshes cache. If either sprite is missing, the affected species keeps its original models. LeafModel (formerly OakModel) checks the six direct neighbors for walls, leaves and logs. A single log contact can trigger up to four additional checks for air around the log. SprigMeshes selects the geometry during chunk rebuild. Each corner has 32 profiles. Other slots retain 16. The atlas-local cache uses the slot, profile, sprite choice, six wall bits, four shade bands and a flat-panel flag. It holds up to 16,384 panels per species. Optional canopy lighting adds at most nine horizontal exposure cases. Primary log pairs ignore wall bits. Secondary log pairs reuse the wall field for up to 16 perpendicular clearance patterns per direction. No coordinates enter the mesh keys.
 
-At full detail, exposed leaves normally retain four corner folds and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, two 64 × 64 sprites per species and tint index zero.
+At full detail, exposed leaves normally retain four corner folds and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, six 64 × 64 sprites for oak and five for each other supported species and tint index zero for green leaves. Cherry uses untinted sprites (index −1).
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
+
+## Breaking up rows in v0.8.3
+
+In v0.8.2 each corner always occupied the same high or low band. Each profile always carried the same texture. Independent position salts now choose the outer cutout, the block's height order and a turn biased toward the open side. Four-block noise shifts the height distribution across nearby blocks. Positions are stable across rebuilds. Core folds, snow, drapes and log anchors keep their old seeds. The original 41 sprites are unchanged.
+
+The first trial improved the view from below but left horizontal gaps in the side view. At full detail, eligible decorations now straddle the boundary between vertically adjacent leaves when overlap is allowed. Their existing skip probabilities and quad budget apply. Guava, bundled with Minecraft, limits each species cache so rare combinations can be evicted. No new installation is required.
+
+For a repeatable comparison, use a flat world with the same camera settings as [the overhead test](#oak-panel-measurement). Set C to 112 for oak or 136 for spruce. For the overhead panel place 10 × 6 leaves at x = C−5 through C+4, y = −31, z = 93 through 98. Look up from (C, −39.12, 96). For the side view place an 18 × 10 wall two blocks deep at x = C−9 through C+8, y = −35 through −26, z = 68 and 69. Stand at (C, −31.62, 78.5) facing north at yaw 180° and pitch 0°. Run `java tools/MeasureOak.java --side` followed by the shader-free side PNGs. The 730 × 276 crop starts at (175, 125) and excludes the outer silhouette and ground. The shift is 44 pixels at the wall midpoint. Omit `--side` for the 59-pixel overhead measurement.
+
+The table compares the same cameras on Forge 47.4.20 without shaders. The mean is the signed average of the two one-block sky-mask correlations. The last column counts connected sky regions of at least 100 pixels.
+
+| View | Mean, v0.8.2 → v0.8.3 | Sky, v0.8.2 → v0.8.3 | Large gaps, v0.8.2 → v0.8.3 |
+|---|---|---|---|
+| Oak side | 0.07485 → 0.01937 | 2.79% → 2.46% | 8 → 8 |
+| Spruce side | 0.11181 → 0.05905 | 2.44% → 2.04% | 5 → 6 |
+| Oak overhead | 0.06095 → 0.02567 | 4.99% → 4.72% | 13 → 11 |
+| Spruce overhead | 0.04728 → 0.02724 | 3.32% → 3.51% | 3 → 6 |
+
+These fixtures showed less periodic spacing, though spruce had more large openings. The metric measures sky gaps only. The temporary geometry harness matched quad counts against v0.8.2 in 73,728 cases per species, with 32 quads at most. It also checked 23,040 exposed-edge cases per species. In 16,384 open positions per species, all 32 shapes of the first corner appeared with every available sprite for that species. Frame times and memory use in a large modpack remain unmeasured.
+
+## Outer spray variation in v0.8.2
+
+Each species gains three 64 × 64 cutouts with forked, fan-shaped and narrow branching patterns. The original leaf and crown remain required. Missing optional sprites drop out of the selection at atlas bake time. The existing position hash chooses a panel profile. A permutation of the 16 profiles distributes the outer sprites without new cache dimensions. Paired outer cherry clusters use different sprites. Cores, log anchors, snow folds and spruce drapes keep their previous sprites.
+
+The Forge test sampled 256 positions per species on a 16 × 16 grid at y = −40, x = 0…15, z = 50…65 with air on all sides. All 24 new sprites appeared and accounted for 31,818 of 63,152 quads at full detail. The most frequent cherry texture went from 73.2% to 25.2% of cherry quads. The most frequent oak texture went from 45.6% to 23.2%. These proportions count emitted quads, not visible screen area. Reloading resources reproduced the counts.
+
+The temporary geometry harness compared 73,728 cases per species against v0.8.1. Quad counts, local UVs, positions, tint, normals and shading matched using a common test atlas. The sprite changes do not add terrain geometry. No frame-time benchmark was run for this release.
+
+## Log edges and blossom clusters in v0.8.1
+
+The isolated Forge client compared the original vanilla models, v0.8.0 and v0.8.1. For all eight leaf types, the occlusion shape was nonempty but canOcclude was false. Block.shouldRenderFace returned true on all six faces of each log surrounded by leaves. Stone suppressed all six faces. No block properties or culling rules changed.
+
+The previous wall fit could expose a straight line where foliage stopped at the bark. With a single adjacent log and no snow, up to two secondary blades can now curl around the log into air. The path on the leaf side must be air or an overlapping leaf. Existing spruce drapes take priority. The primary attachment, snow and multi-log paths stay in place.
+
+At full and medium detail, each ordinary cherry fold becomes two smaller, independently angled sprays. Each samples a complete square cutout. Far detail keeps a single plane. Oak uses an extra twig sprite on a subset of the outer sprays selected by the existing 16 profiles. Its core, log root and snow sprites are unchanged. A missing twig falls back to the oak spray.
+
+The temporary mesh harness checked 73,728 combinations per species and another 23,040 edge cases per species. It sampled both sides of each overhang across the log boundary to check clearance. The quad count matched v0.8.0 throughout. In the shader-free close view of the cherry test trunk, the share of dark pixels in the 108 × 78 region starting at (490, 307) fell from 71.9% to 19.0% using max(R,G,B) below 70. This is a comparison of one image region, not a measurement of face culling.
+
+## Five more species in v0.8.0
+
+Jungle spreads wide fans with trailing tips. Acacia keeps its sprays close to a shallow umbrella. Dark oak has denser, darker clusters. Mangrove sprays hang at steeper angles. Cherry lifts the upper blossoms and uses a lighter height gradient to preserve the pinks. Each new species has its own pair of original 64 × 64 cutouts and a separate position salt. The cores, contact folds, snow logic and three detail levels share the existing code.
+
+The new species may extend into any supported neighbor with valid sprites. Oak still overlaps only oak. Birch and spruce still overlap only the original three species. At a mixed seam, the new species supplies the overlap without changing the old wall masks.
+
+A temporary Java harness exercised 73,728 combinations per species across all three detail levels. It checked repeatability after mesh recreation, tint, finite positions, log contacts and the 32-quad limit. Oak, birch and spruce matched the v0.7.1 vertex arrays, sprite choices, tint, facing and shading for every comparison using the same test atlas.
+
+The isolated Forge test grove places jungle, acacia, dark oak, mangrove and cherry in that order across the front row. See [the high view with Bliss](images/forest-0.8.0.png). The separate log row at z = 48 has leaves above and beside logs. Each sample above a log used 32 quads near the camera, 20 at z = 150 and 32 on return. On the shader-free client, the five 74 × 63 pixel regions above the logs matched the original close view after returning and after a resource reload. The scene also includes snow layers, stone walls, vines, a hanging propagule and an azalea control. No frame-time benchmark was run for this version.
 
 ## Wider log contacts in v0.7.1
 
@@ -115,7 +162,7 @@ See the approved screenshots in images/bliss.png, images/forge.png and images/un
 
 ## Planned work
 
-- Add species-specific foliage for jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea. The user also wants all leaf types covered as versions evolve. Inspect the target Minecraft version's actual block registry.
+- Add species-specific foliage for azalea and flowering azalea. Inspect the target Minecraft version's actual block registry when adding support for later versions.
 - Give each species a distinct silhouette and texture while maintaining the approved visual density and scale. Preserve azalea flowering appearance.
 - Profile longer travel in large modpacks and measure individual section rebuild costs separately from frame time.
 - Explore wind and weather animation, with movement stronger at tips and during storms. Add nearby player and mob responses with damped recovery.
