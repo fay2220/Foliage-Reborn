@@ -1,10 +1,10 @@
 modLoader="javafml"
-loaderVersion="[47,48)"
+loaderVersion="${loaderRange}"
 license="All Rights Reserved"
 
 [[mods]]
 modId="foliagereborn"
-version="0.10.0"
+version="${release}"
 displayName="Foliage Reborn"
 displayTest="IGNORE_ALL_VERSION"
 description='''Layered foliage for eight tree species with configurable wind, player and mob interaction, distance-based detail and snow-covered crowns.'''
@@ -12,13 +12,13 @@ description='''Layered foliage for eight tree species with configurable wind, pl
 [[dependencies.foliagereborn]]
 modId="forge"
 mandatory=true
-versionRange="[47.3.0,48)"
+versionRange="${forgeRange}"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.foliagereborn]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.20.1]"
+versionRange="[${minecraftVersion}]"
 ordering="NONE"
 side="CLIENT"

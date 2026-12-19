@@ -180,7 +180,53 @@ class GenerateSprays {
                 "{\"textures\":{\"particle\":\"foliagereborn:block/"+name+"\"}}\n");
     }
 
+    // The five shades of the vanilla cherry log side, from shadow to lit bark.
+    private static final int[] BARK = {0x271620,0x301d29,0x3b232d,0x462c39,0x543543};
+    private static final int[] LEAVES = {0,0x39442c,0x526038,0x727940,0x99a457};
+    private static final String[] BRANCHES = {"bough","arch","twig"};
+    private static final int[][][] WOOD = {
+        {{31,62, 29,46, 19,34, 16,18}, {29,46, 43,32, 48,16},
+         {19,34, 9,28}, {16,18, 26,10}, {43,32, 55,29}, {29,46, 42,50}, {43,32, 35,22}},
+        {{31,62, 35,42, 28,29, 15,25, 8,34}, {35,42, 49,35, 55,44},
+         {28,29, 32,13}, {49,35, 45,19}, {35,42, 19,48}, {15,25, 11,15}},
+        {{31,62, 25,46, 37,28, 34,10}, {25,46, 12,38, 10,25},
+         {37,28, 50,18}, {25,46, 43,44, 54,38}, {37,28, 20,20}, {43,44, 50,53}, {34,10, 25,13}}
+    };
+
+    private void branch(int shape) throws Exception {
+        var tips = new ArrayList<Point>();
+        for (int[] path : WOOD[shape]) {
+            for (int i=2; i<path.length; i+=2) {
+                int x=path[i-2], y=path[i-1], dx=path[i]-x, dy=path[i+1]-y;
+                int n=Math.max(Math.abs(dx),Math.abs(dy));
+                for (int j=0; j<=n; j++) {
+                    int a=x+Math.round(dx*j/(float)n), b=y+Math.round(dy*j/(float)n);
+                    int width=2+(b>36 ? 1 : 0)+(b>51 ? 1 : 0);
+                    for (int k=0; k<width; k++) {
+                        int s=k-width/2;
+                        dot(a+(Math.abs(dy)>=Math.abs(dx)?s:0),b+(Math.abs(dy)<Math.abs(dx)?s:0),
+                                BARK[k==0 ? random.nextInt(2) : 2+random.nextInt(3)]);
+                    }
+                }
+            }
+            tips.add(new Point(path[path.length-2],path[path.length-1]));
+        }
+        for (var p : tips) {
+            int d=p.x<32 ? -1 : 1;
+            stamp(BIRCH,p.x,p.y,-d,1,0,LEAVES);
+            stamp(ACACIA,p.x,p.y,d,1,0,LEAVES);
+            stamp(BUD,p.x,p.y,-d,-1,0,PINK);
+            stamp(random.nextInt(4)==0 ? BUD : BLOOM,p.x,p.y,d,-1,0,random.nextBoolean()?PALE:PINK);
+        }
+        String id="cherry_"+BRANCHES[shape];
+        ImageIO.write(pixels,"png",ASSETS.resolve("textures/block/"+id+".png").toFile());
+        Files.writeString(ASSETS.resolve("models/block/"+id+".json"),
+                "{\"textures\":{\"particle\":\"foliagereborn:block/"+id+"\"}}\n");
+    }
+
     public static void main(String[] args) throws Exception {
+        for (int i=0; i<BRANCHES.length; i++) new GenerateSprays(TYPES[7],10+i).branch(i);
+        if (args.length>0 && args[0].equals("--cherry-branches")) return;
         for (Species type : TYPES) {
             for (int shape=0; shape<SHAPES.length; shape++) new GenerateSprays(type,shape).generate(shape);
         }

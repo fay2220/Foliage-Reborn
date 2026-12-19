@@ -1,6 +1,6 @@
 # Foliage Reborn
 
-**v0.10.0 · Minecraft Java Edition 1.20.1 · Forge · Client-side**
+**v1.0.0 · Minecraft Java Edition 1.20.1 and 1.21.1 · Forge · Client-side**
 
 Foliage Reborn gives eight kinds of trees fuller, layered leaves in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
@@ -10,15 +10,35 @@ Foliage Reborn gives eight kinds of trees fuller, layered leaves in Minecraft’
 
 ## How to install
 
-1. Set up Minecraft Java Edition **1.20.1** with **Java 17** and **Forge 47.4.20** (tested).
-2. Close Minecraft. Put `foliage-reborn-forge-1.20.1-0.10.0.jar` in your profile’s `mods` folder. If you’re updating, remove the older Foliage Reborn JAR first.
-3. Launch that Forge profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
+Choose the JAR matching your Minecraft profile. These are the tested Forge builds.
+
+| Minecraft | Forge | Java | JAR |
+| --- | --- | --- | --- |
+| 1.20.1 | 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.0.0.jar` |
+| 1.21.1 | 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.0.0.jar` |
+
+Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profile’s `mods` folder. Launch the Forge profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
 
 ## Try it in your world
 
-Try placing **oak, birch, spruce, jungle, acacia, dark oak, mangrove, and cherry** leaves side by side in Creative mode. Oak mixes six leaf textures and the other seven tree types each use five. Nearby trees show more detail than distant ones. Azalea and flowering azalea keep their usual appearance.
+Try placing **oak, birch, spruce, jungle, acacia, dark oak, mangrove, and cherry** leaves side by side in Creative mode. Cherry mixes eight textures, including three branches with exposed bark and scattered blossoms. Oak uses six textures and the remaining species use five each. Nearby trees show more detail than distant ones. Azalea and flowering azalea keep their usual appearance.
 
 The mod changes only what you see. Leaf blocks behave and drop items as usual. No extra mods or resource packs are required.
+
+## Shape your trees
+
+Open **Mods → Foliage Reborn → Config → Canopy settings**. The first five controls affect all eight species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Density | 100% | Adds or removes optional nearby sprays while preserving corner coverage. |
+| Clustering | 100% | Higher values pull outer sprays closer to each block’s center. |
+| Spray size | 100% | Scales outer sprays uniformly. |
+| Rotation | 0° | Turns the sprays around the vertical axis. |
+| Tilt | 0° | Positive angles lower the tips. Negative angles raise them. |
+| Cherry branches | 65% | Sets the share of outer cherry sprays with visible wood. Lower it for more flowers. |
+
+![Cherry canopy in Forge 1.20.1 with Bliss](docs/images/cherry-1.0.0.png)
 
 ## Brush past the leaves
 
@@ -30,7 +50,7 @@ Open **Mods → Foliage Reborn → Config**. To open the same menu while playing
 - **Recovery** sets how long the movement lasts in ticks, with 20 ticks per second. **Tracking** limits how far from the camera the mod looks for movement.
 - Choose **Done** to apply and save. **Cancel** discards edits. To restore the original settings, choose **Defaults** and then **Done**.
 
-You can also close the game and edit `config/foliagereborn-client.toml` in your Forge profile after the first launch. The file lists each setting and its range under `[interaction]` and `[wind]`.
+You can also close the game and edit `config/foliagereborn-client.toml` in your Forge profile after the first launch. The file lists each setting and its range under `[interaction]`, `[wind]` and `[canopy]`.
 
 ## Wind and weather
 
@@ -38,4 +58,4 @@ Watch the tips of a sunlit branch on a clear day, then look again during a storm
 
 The built-in wind works on Forge and with Embeddium 0.3.31. Adjust its strength, range and weather response in the menu. Turn **Wind** off to see contact movement on its own.
 
-An active shader pack controls its own wind. Leaf contact was tested with Bliss on Oculus 1.8.0 and Embeddium 0.3.31. Other packs may behave differently. For troubleshooting, the legacy Java argument `-Dfoliagereborn.disableWind=true` disables both motion effects from this mod on restart.
+An active shader pack controls its own wind. On Minecraft 1.20.1, leaf contact was tested with Bliss on Oculus 1.8.0 and Embeddium 0.3.31. Shader packs on 1.21.1 have not been verified. For troubleshooting, the legacy Java argument `-Dfoliagereborn.disableWind=true` disables both motion effects from this mod on restart.

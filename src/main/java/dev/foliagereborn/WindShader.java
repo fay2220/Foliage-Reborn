@@ -155,7 +155,7 @@ public final class WindShader {
                 uploaded = current;
                 LOG.info("Foliage Reborn interaction active on {} program {}", pack ? "pack" : "terrain", id);
             }
-            float partial = mc.getFrameTime();
+            float partial = ClientPlatform.partialTick(mc);
             var eye = mc.gameRenderer.getMainCamera().getPosition();
             // All wave frequencies are integer multiples of these two periods.
             float phase = (level.getGameTime() % 1200 + partial) * (float) (Math.PI / 600);

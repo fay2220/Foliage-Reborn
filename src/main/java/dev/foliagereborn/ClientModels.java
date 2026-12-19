@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -27,6 +28,31 @@ import org.slf4j.LoggerFactory;
 public final class ClientModels {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
 
+    private static volatile List<MeshSource> sources = List.of();
+
+    // Chunk workers finish with the old cache while new blocks get the new shape.
+    static final class MeshSource {
+        volatile SprigMeshes meshes;
+
+        MeshSource(SprigMeshes meshes) {
+            this.meshes = meshes;
+        }
+    }
+
+    static void updateShape() {
+        var shape = FoliageConfig.Shape.read();
+        boolean changed = false;
+        for (var source : sources) {
+            var replacement = source.meshes.withShape(shape);
+            if (replacement != source.meshes) {
+                source.meshes = replacement;
+                changed = true;
+            }
+        }
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (changed && mc.level != null) mc.levelRenderer.allChanged();
+    }
+
     // Keep Oak's existing resource names so texture overrides still resolve.
     private record Species(Block block, SprigMeshes.Style style, ResourceLocation spray, ResourceLocation crown,
                            List<ResourceLocation> extras) {
@@ -39,6 +65,9 @@ public final class ClientModels {
             var names = new ArrayList<ResourceLocation>();
             if (prefix.equals("oak_")) names.add(model("oak_twig"));
             for (String shape : List.of("fork", "fan", "spire")) names.add(model(prefix + shape));
+            if (prefix.equals("cherry_")) {
+                for (String shape : List.of("bough", "arch", "twig")) names.add(model(prefix + shape));
+            }
             return List.copyOf(names);
         }
 
@@ -68,20 +97,20 @@ public final class ClientModels {
     @SubscribeEvent
     public static void registerSprites(ModelEvent.RegisterAdditional event) {
         for (var species : SPECIES) {
-            event.register(species.spray());
-            event.register(species.crown());
-            species.extras().forEach(event::register);
+            event.register(ClientPlatform.model(species.spray()));
+            event.register(ClientPlatform.model(species.crown()));
+            species.extras().forEach(id -> event.register(ClientPlatform.model(id)));
         }
     }
 
     @SubscribeEvent
     public static void wrapLeaves(ModelEvent.ModifyBakingResult event) {
         var models = event.getModels();
-        var active = new IdentityHashMap<Block, SprigMeshes>();
+        var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
         for (var species : SPECIES) {
-            var spray = sprite(models.get(species.spray()));
-            var crown = sprite(models.get(species.crown()));
+            var spray = sprite(models.get(ClientPlatform.model(species.spray())));
+            var crown = sprite(models.get(ClientPlatform.model(species.crown())));
             if (spray == null || crown == null) {
                 LOG.warn("Foliage Reborn sprites unavailable for {}, retaining original models", species.block());
                 continue;
@@ -89,14 +118,15 @@ public final class ClientModels {
             var outer = new ArrayList<TextureAtlasSprite>();
             outer.add(spray);
             for (var id : species.extras()) {
-                var extra = sprite(models.get(id));
+                var extra = sprite(models.get(ClientPlatform.model(id)));
                 if (extra != null && !outer.contains(extra)) outer.add(extra);
             }
-            active.put(species.block(), new SprigMeshes(species.style(), crown, outer));
+            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, FoliageConfig.Shape.read())));
             sprays.addAll(outer);
         }
         // Exclude the crown sprites used at the bark, under snow and on spruce drapes.
         WindShader.setSprites(sprays);
+        sources = List.copyOf(active.values());
         // Keep v0.7.1 wall masks for existing leaves, even in mixed builds.
         // Let the new foliage reach across the seam from its own side.
         var supported = Set.copyOf(active.keySet());
@@ -115,7 +145,7 @@ public final class ClientModels {
         return sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation()) ? null : sprite;
     }
 
-    private static void wrap(Map<ResourceLocation, BakedModel> models, Block block, SprigMeshes meshes,
+    private static void wrap(Map<? super ModelResourceLocation, BakedModel> models, Block block, MeshSource meshes,
                              Set<Block> overlap) {
         // A pack may share a single baked model between different blocks.
         Map<BakedModel, LeafModel> wrapped = new IdentityHashMap<>();

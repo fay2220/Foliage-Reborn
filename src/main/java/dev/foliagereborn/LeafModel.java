@@ -24,12 +24,12 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
     private static final int DOWN = 1 << Direction.DOWN.ordinal();
     private static final ModelProperty<List<BakedQuad>> FOLIAGE = new ModelProperty<>();
     private static final ChunkRenderTypeSet LAYERS = ChunkRenderTypeSet.of(RenderType.cutoutMipped());
-    private final SprigMeshes meshes;
+    private final ClientModels.MeshSource source;
     private final Set<Block> overlap;
 
-    LeafModel(BakedModel original, SprigMeshes meshes, Set<Block> overlap) {
+    LeafModel(BakedModel original, ClientModels.MeshSource source, Set<Block> overlap) {
         super(original);
-        this.meshes = meshes;
+        this.source = source;
         this.overlap = overlap;
     }
 
@@ -70,7 +70,7 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
                 else if (!snowAbove) edges |= bit;
             }
         }
-        var geometry = meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
+        var geometry = source.meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
                 openBelow, logs, drapes, edges, ClientLod.detail(pos));
         return input.derive().with(FOLIAGE, geometry).build();
     }
@@ -102,7 +102,7 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
                                     ModelData data, RenderType layer) {
         if (side != null || (layer != null && layer != RenderType.cutoutMipped())) return List.of();
         var geometry = data.get(FOLIAGE);
-        return geometry == null ? meshes.preview() : geometry;
+        return geometry == null ? source.meshes.preview() : geometry;
     }
 
     @Override

@@ -22,7 +22,20 @@ final class FoliageConfig {
             .define("weather", true);
     static final Slider POWER = slider("strength", "Wind strength in percent.", 100, 0, 200, 5);
     static final Slider DISTANCE = slider("distance", "Wind fades out by this many blocks.", 96, 16, 160, 4);
+    static { BUILDER.pop().push("canopy"); }
+    static final Slider DENSITY = slider("density", "Optional foliage in percent.", 100, 0, 120, 5);
+    static final Slider CLUSTER = slider("clustering", "Pull sprays toward the block center.", 100, 50, 150, 5);
+    static final Slider SIZE = slider("size", "Outer spray size in percent.", 100, 75, 120, 5);
+    static final Slider YAW = slider("rotation", "Rotate sprays around the vertical axis in degrees.", 0, -180, 180, 5);
+    static final Slider TILT = slider("tilt", "Positive angles lower the outer tips in degrees.", 0, -30, 30, 1);
+    static final Slider BRANCHES = slider("cherryBranches", "Percentage of exposed cherry sprays with sparse blossoms.", 65, 0, 100, 5);
     static { BUILDER.pop(); }
+
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches) {
+        static Shape read() {
+            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get());
+        }
+    }
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
     record Slider(ForgeConfigSpec.IntValue value, int min, int max, int step) {
