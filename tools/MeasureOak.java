@@ -3,7 +3,7 @@ import java.io.IOException;
 import java.util.Locale;
 import javax.imageio.ImageIO;
 
-/** Measure the fixed shader-free overhead panel or the two-layer wall (--side). */
+/** Measure the fixed shader-free overhead panel or two-layer wall (--side). Add --multi for three lags. */
 public class MeasureOak {
     // Screen height / 2 times the vertical projection scale divided by camera distance.
     private static final double PITCH = 330 * 1.2571725 / 7;
@@ -54,14 +54,23 @@ public class MeasureOak {
     }
 
     public static void main(String[] args) throws IOException {
-        boolean side = args.length > 0 && args[0].equals("--side");
-        int first = side ? 1 : 0;
+        boolean side = false, multi = false;
+        int first = 0;
+        while (first < args.length && args[first].startsWith("--")) {
+            switch (args[first++]) {
+                case "--side" -> side = true;
+                case "--multi" -> multi = true;
+                default -> throw new IllegalArgumentException("Unknown option " + args[first - 1]);
+            }
+        }
         if (args.length == first) throw new IllegalArgumentException("Pass one or more 1080 x 660 panel PNGs");
         // The wall midpoint is 9.5 blocks away. Exclude the ground and outer silhouette.
-        int lag = (int) Math.round(side ? 330 * 1.2571725 / 9.5 : PITCH);
+        double pitch = side ? 330 * 1.2571725 / 9.5 : PITCH;
+        double[] distances = multi ? new double[]{0.5, 1, 2} : new double[]{1};
         int width = side ? 730 : 2 * (int) Math.round(5 * PITCH);
         int height = side ? 276 : 2 * (int) Math.round(3 * PITCH);
         int top = side ? 125 : (660 - height) / 2;
+        if (multi) System.out.print("blocks,lag_px,");
         System.out.printf("image,sky_pixels,total_pixels,sky_percent,rho_x,rho_%s,mean,gaps_ge_100px%n", side ? "y" : "z");
         for (int i = first; i < args.length; i++) {
             var file = new File(args[i]);
@@ -80,10 +89,15 @@ public class MeasureOak {
                     if (sky[y][x]) count++;
                 }
             }
-            double x = correlation(sky, lag, 0), vertical = correlation(sky, 0, lag);
-            System.out.printf(Locale.ROOT, "%s,%d,%d,%.4f,%.6f,%.6f,%.6f,%d%n", file.getName(),
-                    count, width * height, 100.0 * count / (width * height), x, vertical,
-                    (x + vertical) / 2, largeGaps(sky));
+            int gaps = largeGaps(sky);
+            for (double distance : distances) {
+                int lag = (int) Math.round(distance * pitch);
+                double x = correlation(sky, lag, 0), vertical = correlation(sky, 0, lag);
+                if (multi) System.out.printf(Locale.ROOT, "%.1f,%d,", distance, lag);
+                System.out.printf(Locale.ROOT, "%s,%d,%d,%.4f,%.6f,%.6f,%.6f,%d%n", file.getName(),
+                        count, width * height, 100.0 * count / (width * height), x, vertical,
+                        (x + vertical) / 2, gaps);
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="foliagereborn"
-version="0.8.3"
+version="0.8.4"
 displayName="Foliage Reborn"
 displayTest="IGNORE_ALL_VERSION"
 description='''Layered foliage for oak, birch, spruce, jungle, acacia, dark oak, mangrove and cherry trees with distance-based detail and snow-covered crowns.'''

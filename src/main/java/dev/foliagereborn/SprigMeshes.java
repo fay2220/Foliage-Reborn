@@ -27,6 +27,7 @@ final class SprigMeshes {
 
     private static final int VARIANTS = 16;
     static final int CORNER_PROFILES = 32;
+    private static final int DOWN = 1 << Direction.DOWN.ordinal();
     private static final int UP = 1 << Direction.UP.ordinal();
     private static final int CORE = 4;
     private static final int DROOP = 6;
@@ -48,7 +49,7 @@ final class SprigMeshes {
     private final TextureAtlasSprite crown;
     // Nine horizontal exposure directions at most, including the balanced case.
     // The optional field estimates the local canopy axis from existing neighbor reads.
-    private record Lighting(int shade, int x, int z) {
+    private record Lighting(int shade, int x, int z, int petal) {
         static Lighting of(int leafMask, int logs) {
             int x = 0, z = 0;
             if (CANOPY_NORMALS) {
@@ -59,7 +60,7 @@ final class SprigMeshes {
                     }
                 }
             }
-            return new Lighting(Integer.bitCount(leafMask) / 2, x, z);
+            return new Lighting(Integer.bitCount(leafMask) / 2, x, z, 0);
         }
 
         int key() {
@@ -116,6 +117,12 @@ final class SprigMeshes {
         int start = enclosed ? CORE : Math.max(0, reserved - 2);
         float patch = enclosed ? 0 : noise(x, y, z);
         int occupied = leafMask | walls;
+        // Keep isolated blocks, log junctions and snow supports in their original envelope.
+        int air = leafMask == 0 || logs != 0 || snowAbove ? 0 : 63 & ~occupied;
+        // A single layer needs its full footprint on both sides. Blossom
+        // clusters have shorter lobes and can still vary in height.
+        if (style != Style.CHERRY && (air & (UP | DOWN)) == (UP | DOWN)) air = 0;
+        float contour = air == 0 ? 0 : noise(x + 29, y - 13, z + 7);
         int openX = blocked(occupied, Direction.WEST) - blocked(occupied, Direction.EAST);
         int openZ = blocked(occupied, Direction.NORTH) - blocked(occupied, Direction.SOUTH);
         int phase = (int) (sample(position, 24) * 4);
@@ -127,7 +134,8 @@ final class SprigMeshes {
                 append(result, panel(DRAPE_START + slot, variant(position, slot), 0, lighting, false));
             } else if (slot < CORE) {
                 int profile = cornerProfile(position, slot, phase, patch, openX, openZ);
-                append(result, outerPanel(position, slot, profile, walls, lighting, detail == LodGrid.Detail.FAR));
+                append(result, outerPanel(position, slot, profile, walls, lighting, detail == LodGrid.Detail.FAR,
+                        exposure(position, slot, profile, air, contour)));
             } else {
                 append(result, panel(slot, variant(position, slot), walls, lighting, detail == LodGrid.Detail.FAR));
             }
@@ -148,11 +156,13 @@ final class SprigMeshes {
                 if (sample(position, 10) >= skip) {
                     int slot = openBelow && sample(position, 13) < 0.25f + 0.5f * patch ? FRINGE : DROOP;
                     if ((leafMask & ~walls & (1 << Direction.DOWN.ordinal())) != 0) slot = LOWER_SEAM;
-                    append(result, outerPanel(position, slot, variant(position, DROOP), walls, lighting, false));
+                    append(result, outerPanel(position, slot, variant(position, DROOP), walls, lighting, false,
+                            exposure(position, slot, 0, air, contour)));
                 }
                 if (!snowAbove && sample(position, 11) >= skip) {
                     int slot = (leafMask & ~walls & UP) != 0 ? UPPER_SEAM : SPRAY;
-                    append(result, outerPanel(position, slot, variant(position, SPRAY), walls, lighting, false));
+                    append(result, outerPanel(position, slot, variant(position, SPRAY), walls, lighting, false,
+                            exposure(position, slot, 0, air, contour)));
                 }
             }
             if (snowAbove) {
@@ -214,34 +224,63 @@ final class SprigMeshes {
         return height << 3 | shape << 1 | turn;
     }
 
-    private List<BakedQuad> outerPanel(long position, int slot, int variant, int walls, Lighting lighting, boolean flat) {
+    // Three local axes pointing out of this corner and four displacement bands.
+    // Nearby sprays share a broad contour, with independent variation at the tips.
+    private static int exposure(long position, int slot, int profile, int air, float contour) {
+        if (air == 0) return 0;
+        if (slot == LOWER_SEAM || slot == UPPER_SEAM) {
+            // Reuse the low bits for the face of an exposed vertical stack.
+            int sides = air & ~(UP | DOWN);
+            if (sides == 0) return 0;
+            int pick = (int) (sample(position, 64 + slot) * Integer.bitCount(sides));
+            for (int i = 0; i < pick; i++) sides &= sides - 1;
+            return Integer.numberOfTrailingZeros(sides);
+        }
+        int axes = 0;
+        if (slot < CORE) {
+            axes = blocked(air, (slot & 1) == 0 ? Direction.WEST : Direction.EAST)
+                    | blocked(air, (slot & 2) == 0 ? Direction.NORTH : Direction.SOUTH) << 1
+                    | blocked(air, profile < 16 ? Direction.DOWN : Direction.UP) << 2;
+        } else if (slot == SPRAY && (air & UP) != 0) {
+            axes = 4;
+        }
+        if (axes == 0) return 0;
+        float bias = (contour - 0.5f) * 5 + jitter(position, 64 + slot, 1.1f);
+        int band = Math.max(0, Math.min(3, (int) (2 + bias)));
+        return axes | band << 3;
+    }
+
+    private List<BakedQuad> outerPanel(long position, int slot, int variant, int walls, Lighting lighting, boolean flat,
+                                       int exposure) {
         // Position salts are independent of the profile, including after a detail change.
         // Reserve one sixteenth for the denser cutout, as in the original outer mix.
         float pick = sample(position, 48 + slot) * 16;
         int texture = pick >= 15 ? outer.size() : (int) (pick * outer.size() / 15);
-        return panel(slot, variant, walls, lighting, flat, texture);
+        return panel(slot, variant, walls, lighting, flat, texture, exposure);
     }
 
     private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat) {
-        return panel(slot, variant, walls, lighting, flat, 0);
+        return panel(slot, variant, walls, lighting, flat, 0, 0);
     }
 
-    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat, int texture) {
-        // Flat (1), lighting (6), walls (6), texture (3), slot (5), profile (5).
-        int key = (flat ? 1 << 25 : 0) | lighting.key() << 19 | walls << 13
+    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat, int texture,
+                                  int exposure) {
+        // Exposure (5), flat (1), lighting (6), walls (6), texture (3), slot (5), profile (5).
+        int key = exposure << 26 | (flat ? 1 << 25 : 0) | lighting.key() << 19 | walls << 13
                 | texture << 10 | slot << 5 | variant;
         var cached = panels.get(key);
         if (cached != null) return cached;
         // Preserve the 16-profile seeds for cores, contacts, snow and spruce drapes.
         int seed = slot < CORE ? slot * CORNER_PROFILES + variant : slot * VARIANTS + variant;
-        return panels.computeIfAbsent(key, ignored -> bake(seed, slot, variant, walls, lighting, flat, texture));
+        return panels.computeIfAbsent(key, ignored -> bake(seed, slot, variant, walls, lighting, flat, texture, exposure));
     }
 
     private static float jitter(long seed, int salt, float radius) {
         return (2 * sample(seed, salt) - 1) * radius;
     }
 
-    private List<BakedQuad> bake(long seed, int slot, int variant, int walls, Lighting lighting, boolean flat, int texture) {
+    private List<BakedQuad> bake(long seed, int slot, int variant, int walls, Lighting lighting, boolean flat,
+                                 int texture, int exposure) {
         boolean seam = slot == LOWER_SEAM || slot == UPPER_SEAM;
         if (!seam && slot >= LOG_START) {
             if (slot >= RIM_START) return anchor(seed, FACES[slot - RIM_START], lighting, true, walls);
@@ -356,6 +395,46 @@ final class SprigMeshes {
                     radius *= 0.96f;
                     tilt = hanging ? 0.65f + 0.42f * band : -0.16f - 0.38f * band;
                 }
+            }
+        }
+        if (seam && exposure != 0) {
+            // Span the joint with a steep fold facing out of the stack. Offset
+            // each side of the joint along the tangent to avoid paired tips.
+            var side = FACES[exposure];
+            float tangent = (sample(seed, 23) < 0.5f ? -1 : 1) * (0.34f + jitter(seed, 24, 0.15f));
+            float depth = 0.21f + jitter(seed, 25, 0.21f);
+            center.x = 0.5f + side.getStepX() * depth + side.getStepZ() * tangent;
+            center.z = 0.5f + side.getStepZ() * depth - side.getStepX() * tangent;
+            center.y -= 0.06f;
+            yaw = (float) Math.atan2(side.getStepX(), side.getStepZ()) + jitter(seed, 26, 0.58f);
+            tilt = 1.12f + 0.57f * band;
+            radius = 0.49f;
+        } else if (exposure != 0) {
+            int level = exposure >>> 3;
+            int axes = exposure & 7;
+            float shift = (level - 1.5f) * 0.18f + jitter(seed, 25, 0.07f);
+            if (slot < CORE) {
+                // Round exposed corners while retaining both cores and every coverage slot.
+                int faces = Integer.bitCount(axes);
+                if (faces > 1) {
+                    radius *= faces == 3 ? 0.84f : 0.93f;
+                    shift = shift * 0.56f - 0.065f * (faces - 1);
+                }
+                if ((axes & 1) != 0) center.x += (slot & 1) == 0 ? -shift : shift;
+                if ((axes & 2) != 0) center.z += (slot & 2) == 0 ? -shift : shift;
+                if ((axes & 4) != 0) center.y += variant < 16 ? -shift : shift;
+                if (style == Style.SPRUCE && (axes & 3) != 0) {
+                    center.y += (variant < 16 ? -0.10f : 0.10f) + jitter(seed, 26, 0.14f);
+                }
+                // Keep the inner end of even the most displaced sprays embedded.
+                var offset = new Vector3f(center).sub(0.5f, 0.5f, 0.5f);
+                if (offset.lengthSquared() > 0.72f * 0.72f) center.set(0.5f).add(offset.normalize(0.72f));
+            } else {
+                center.y += shift;
+            }
+            if (style == Style.CHERRY) {
+                // The palette is derived from the same cached exposure band.
+                lighting = new Lighting(lighting.shade, lighting.x, lighting.z, 2 * level - 3);
             }
         }
         // Limit long exposed ridges without narrowing the square UV footprint.
@@ -588,7 +667,7 @@ final class SprigMeshes {
             data[position + 1] = Float.floatToRawIntBits(points[i].y);
             data[position + 2] = Float.floatToRawIntBits(points[i].z);
             var shading = FACE_NORMALS ? normal : vertexNormal(points[i], lighting);
-            data[offset + IQuadTransformer.COLOR] = vertexColor(points[i], light);
+            data[offset + IQuadTransformer.COLOR] = vertexColor(points[i], light, lighting.petal);
             int uv = offset + IQuadTransformer.UV0;
             data[uv] = Float.floatToRawIntBits(sprite.getU(i == 0 || i == 3 ? u0 : u1));
             data[uv + 1] = Float.floatToRawIntBits(sprite.getV(i < 2 ? v0 : v1));
@@ -611,11 +690,17 @@ final class SprigMeshes {
 
     // Vanilla diffuse shading snaps to a single axis per quad. Bake a gentle
     // height gradient instead, leaving the biome tint and lightmap intact.
-    private int vertexColor(Vector3f point, float light) {
+    private int vertexColor(Vector3f point, float light, int petal) {
         float height = Math.max(0, Math.min(1, point.y));
         float brightness = light * (FACE_NORMALS ? 1 : 0.615f + 0.16f * height);
         // Preserve the lighter petal palette under the canopy.
         if (style == Style.CHERRY && !FACE_NORMALS) brightness = light * (0.82f + 0.155f * height);
+        if (petal != 0) {
+            int red = Math.min(255, Math.round(255 * brightness));
+            int green = Math.min(255, Math.round((255 + 15 * petal) * brightness));
+            int blue = Math.min(255, Math.round((255 + 6 * petal) * brightness));
+            return 0xff000000 | red | green << 8 | blue << 16;
+        }
         if (style != Style.OAK) {
             int channel = Math.min(255, Math.round(255 * brightness));
             return 0xff000000 | channel * 0x010101;

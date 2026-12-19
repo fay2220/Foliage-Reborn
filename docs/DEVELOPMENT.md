@@ -9,7 +9,7 @@
 | Java 17 | ✅ Supported |
 | Embeddium 0.3.31 | ✅ Tested |
 | Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.8.3 |
+| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.8.4 |
 | Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
 | Oak, Birch and Spruce Leaves | ✅ Supported |
 | Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
@@ -25,7 +25,14 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ## 🗺️ Roadmap
 
-### Current Build — v0.8.3
+### Current Build — v0.8.4
+
+- [x] Vary exposed sprays with four-block noise and soften convex canopy corners
+- [x] Angle the existing seam sprays across exposed stacks and stagger spruce tips
+- [x] Vary the pink of exposed cherry blossoms while retaining the original cutouts
+- [x] Measure sky-mask repetition at three distances across four positions per view
+
+### v0.8.3
 
 - [x] Vary the height and direction of each corner spray independently of texture selection
 - [x] Move existing decorations across horizontal seams in stacked foliage

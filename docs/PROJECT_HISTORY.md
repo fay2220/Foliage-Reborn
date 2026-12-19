@@ -22,6 +22,37 @@ At full detail, exposed leaves normally retain four corner folds and two center 
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
 
+## Canopy edges and seam coverage in v0.8.4
+
+A second four-block noise sample and per-slot variation select one of four offsets for exposed sprays. A single open axis allows up to 0.34 blocks of movement before the root and wall limits. Corners facing two or three open axes pull in and use 93% or 84% of their previous radius. The two core folds, isolated blocks, snow supports and log attachments retain their previous geometry. Moving thin layers also exposed gaps near their edges in the first trials. The final version keeps the v0.8.3 geometry when both vertical faces are open, except on cherry.
+
+Full-detail decorations at vertical joints turn toward an open side and spread along it. Spruce also staggers the height of its outer corner sprays. Existing panel keys use five spare bits for local exposure and offset, or the facing of a seam. The cache still holds at most 16,384 entries per species. These changes require no extra neighbor reads, texture files or quads.
+
+Cherry uses four pink multipliers on exposed clusters. A shader-free color check measured the standard deviation of green/red on pink pixels in a 660 × 280 crop at (160, 220). It rose from 0.0752 to 0.0827 in the high view and from 0.0615 to 0.0703 in the full-tree view. The filter used red ≥ 80, red > 1.15 × green, blue > green and red ≥ blue. The ratio is a rough color check affected by which blossoms are visible.
+
+### Four-position comparison
+
+Use the v0.8.3 panel setup below, adding 0, 47, 94 and 141 to C for both the blocks and the camera. Pass each set of four shader-free PNGs to `java tools/MeasureOak.java --multi` with `--side` for the wall. The 0.5, 1 and 2 block shifts round to 22, 44 and 87 pixels for the wall and 30, 59 and 119 for the overhead panel. Each cell reports the mean and sample standard deviation across four positions. Average both signed Pearson coefficients within each image first. The original spruce side view still measures 0.059054 in v0.8.3.
+
+| View | Renderer | Sky (%) | 0.5 blocks | 1 block | 2 blocks | Gaps ≥ 100 px |
+|---|---|---|---|---|---|---|
+| Oak side | Rainbow 2.1 | 0.06 ± 0.01 | 0.0003 ± 0.0017 | 0.0023 ± 0.0036 | -0.0006 ± 0.0001 | 0.00 ± 0.00 |
+| Oak side | 0.8.3 | 2.53 ± 0.38 | 0.0007 ± 0.0059 | 0.0434 ± 0.0198 | 0.0401 ± 0.0209 | 6.75 ± 1.89 |
+| Oak side | 0.8.4 | 1.41 ± 0.30 | -0.0009 ± 0.0022 | 0.0169 ± 0.0082 | 0.0123 ± 0.0021 | 2.25 ± 0.96 |
+| Oak overhead | Rainbow 2.1 | 3.55 ± 0.17 | 0.0100 ± 0.0022 | 0.0209 ± 0.0084 | 0.0166 ± 0.0031 | 0.75 ± 0.96 |
+| Oak overhead | 0.8.3 | 4.46 ± 0.33 | 0.0033 ± 0.0041 | 0.0289 ± 0.0109 | 0.0310 ± 0.0088 | 11.25 ± 3.30 |
+| Oak overhead | 0.8.4 | 4.46 ± 0.33 | 0.0033 ± 0.0041 | 0.0289 ± 0.0109 | 0.0310 ± 0.0088 | 11.25 ± 3.30 |
+| Spruce side | Rainbow 2.1 | 0.12 ± 0.01 | -0.0002 ± 0.0019 | 0.0029 ± 0.0050 | 0.0000 ± 0.0014 | 0.00 ± 0.00 |
+| Spruce side | 0.8.3 | 2.10 ± 0.20 | 0.0022 ± 0.0032 | 0.0890 ± 0.0459 | 0.0761 ± 0.0329 | 7.50 ± 3.11 |
+| Spruce side | 0.8.4 | 0.72 ± 0.09 | 0.0031 ± 0.0056 | 0.0035 ± 0.0051 | 0.0085 ± 0.0083 | 1.00 ± 0.82 |
+| Spruce overhead | Rainbow 2.1 | 4.57 ± 0.22 | 0.0059 ± 0.0029 | 0.0193 ± 0.0044 | 0.0114 ± 0.0037 | 1.25 ± 0.50 |
+| Spruce overhead | 0.8.3 | 3.31 ± 0.23 | 0.0070 ± 0.0059 | 0.0197 ± 0.0076 | 0.0140 ± 0.0064 | 5.00 ± 1.41 |
+| Spruce overhead | 0.8.4 | 3.31 ± 0.23 | 0.0070 ± 0.0059 | 0.0197 ± 0.0076 | 0.0140 ± 0.0064 | 5.00 ± 1.41 |
+
+Rainbow Foliage 2.1 ran separately with Polytone 3.5.26 and the pack's weighted models for oak and spruce. The pack logged errors for optional AFC and TFC models. Its two-layer walls show very little sky. The correlations describe repeated openings at the tested distances. Judge the overall canopy shape separately in the mixed grove and oak views. The side views became denser, especially spruce. Vanilla tree layouts still influence the silhouette.
+
+The isolated Forge clients captured 26 views per build with shaders off and again with Embeddium, Oculus and Bliss, including a return from far detail and a resource reload. A temporary geometry harness checked 73,728 cases per species across three detail levels against v0.8.3. The maximum was 32 quads. These checks do not measure frame time or cache hit rate.
+
 ## Breaking up rows in v0.8.3
 
 In v0.8.2 each corner always occupied the same high or low band. Each profile always carried the same texture. Independent position salts now choose the outer cutout, the block's height order and a turn biased toward the open side. Four-block noise shifts the height distribution across nearby blocks. Positions are stable across rebuilds. Core folds, snow, drapes and log anchors keep their old seeds. The original 41 sprites are unchanged.
