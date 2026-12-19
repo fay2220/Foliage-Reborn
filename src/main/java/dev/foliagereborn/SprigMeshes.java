@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentMap;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
-import net.minecraftforge.client.model.IQuadTransformer;
 import org.joml.Vector3f;
 
 /** Atlas-local folds. Cache by wall mask, panel slot, variant and shade band. */
@@ -89,7 +88,14 @@ final class SprigMeshes {
             .maximumSize(16384).<Integer, List<BakedQuad>>build().asMap();
     private final List<BakedQuad> preview;
 
-    SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer) {
+    private final FoliageConfig.Shape shape;
+
+    SprigMeshes withShape(FoliageConfig.Shape updated) {
+        return shape.equals(updated) ? this : new SprigMeshes(style, crown, outer, updated);
+    }
+
+    SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer, FoliageConfig.Shape shape) {
+        this.shape = shape;
         this.style = style;
         this.outer = List.copyOf(outer);
         this.crown = crown;
@@ -153,6 +159,7 @@ final class SprigMeshes {
             }
             if (detail == LodGrid.Detail.FULL && contacts == 0) {
                 float skip = 0.10f + 0.10f * patch;
+                if (shape.density() != 100) skip = Math.max(0, 1 - (1 - skip) * shape.density() / 100f);
                 if (sample(position, 10) >= skip) {
                     int slot = openBelow && sample(position, 13) < 0.25f + 0.5f * patch ? FRINGE : DROOP;
                     if ((leafMask & ~walls & (1 << Direction.DOWN.ordinal())) != 0) slot = LOWER_SEAM;
@@ -256,6 +263,12 @@ final class SprigMeshes {
         // Reserve one sixteenth for the denser cutout, as in the original outer mix.
         float pick = sample(position, 48 + slot) * 16;
         int texture = pick >= 15 ? outer.size() : (int) (pick * outer.size() / 15);
+        if (style == Style.CHERRY && outer.size() == 7) {
+            // Four full sprays and three woody sprays fit in the existing 3-bit texture field.
+            float fraction = sample(position, 88 + slot);
+            texture = fraction * 100 < shape.branches() ? 4 + (int) (pick * 3 / 16)
+                    : (int) (pick * 4 / 16);
+        }
         return panel(slot, variant, walls, lighting, flat, texture, exposure);
     }
 
@@ -440,6 +453,15 @@ final class SprigMeshes {
         // Limit long exposed ridges without narrowing the square UV footprint.
         float size = radius * scale;
         if (slot != SNOW) size = Math.min(size, core ? 0.68f : 0.56f);
+        if (!core && slot != SNOW) {
+            if (shape.clustering() != 100) {
+                center.sub(0.5f, 0.5f, 0.5f).mul(1 + (100 - shape.clustering()) * 0.005f)
+                        .add(0.5f, 0.5f, 0.5f);
+            }
+            size *= shape.size() / 100f;
+            yaw += (float) Math.toRadians(shape.rotation());
+            tilt += (float) Math.toRadians(shape.tilt());
+        }
         float fold = core || slot == SNOW ? SHALLOW : OUTER_FOLD;
         var across = new Vector3f(1, 0, 0).rotateY(yaw);
         var along = new Vector3f(0, 0, 1).rotateX(tilt).rotateY(yaw);
@@ -459,9 +481,16 @@ final class SprigMeshes {
         var blade = dense ? crown : outer.get(original ? 0 : index);
         if (style == Style.CHERRY && slot != SNOW && !flat) {
             var second = original ? blade : outer.get((index + 1) % outer.size());
+            if (!original && outer.size() == 7) {
+                int start = index >= 4 ? 4 : 0;
+                int count = start == 4 ? 3 : 4;
+                second = outer.get(start + (index - start + 1 + (int) (sample(seed, 62) * (count - 1))) % count);
+                flipV = false;
+            }
             return blossoms(seed, center, along, across, size, walls, lighting, light,
                     original ? crown : blade, second, flipV);
         }
+        if (style == Style.CHERRY && !original && outer.size() == 7) flipV = false;
         return foldedPanel(blade, center, along, across, size,
                 walls, fold, lighting, light, sample(seed, 9) < 0.5f, flipV);
     }
@@ -505,7 +534,6 @@ final class SprigMeshes {
     // towards the tips. Measure once per atlas, including resource packs.
     private static Root findRoot(TextureAtlasSprite sprite) {
         var contents = sprite.contents();
-        var image = contents.getOriginalImage();
         int w = contents.width(), h = contents.height();
         Root root = new Root(0.08f, 15.92f, 15.92f, 0.08f);
         float best = 0;
@@ -514,7 +542,7 @@ final class SprigMeshes {
             float available = Math.min(0.74f, Math.max(v, 1 - v) - 0.005f);
             int start = 0;
             for (int x = 0; x < w; x++) {
-                if ((image.getPixelRGBA(x, y) >>> 24) < 128) {
+                if (QuadLayout.transparent(contents, x, y)) {
                     start = x + 1;
                     continue;
                 }
@@ -658,24 +686,26 @@ final class SprigMeshes {
     private BakedQuad quad(TextureAtlasSprite sprite, Vector3f a, Vector3f b, Vector3f c, Vector3f d,
                            float u0, float u1, double v0, double v1, float light, Lighting lighting) {
         var normal = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a)).normalize();
-        var data = new int[4 * IQuadTransformer.STRIDE];
+        var data = new int[4 * QuadLayout.STRIDE];
         var points = new Vector3f[] {a, b, c, d};
         for (int i = 0; i < 4; i++) {
-            int offset = i * IQuadTransformer.STRIDE;
-            int position = offset + IQuadTransformer.POSITION;
+            int offset = i * QuadLayout.STRIDE;
+            int position = offset + QuadLayout.POSITION;
             data[position] = Float.floatToRawIntBits(points[i].x);
             data[position + 1] = Float.floatToRawIntBits(points[i].y);
             data[position + 2] = Float.floatToRawIntBits(points[i].z);
             var shading = FACE_NORMALS ? normal : vertexNormal(points[i], lighting);
-            data[offset + IQuadTransformer.COLOR] = vertexColor(points[i], light, lighting.petal);
-            int uv = offset + IQuadTransformer.UV0;
-            data[uv] = Float.floatToRawIntBits(sprite.getU(i == 0 || i == 3 ? u0 : u1));
-            data[uv + 1] = Float.floatToRawIntBits(sprite.getV(i < 2 ? v0 : v1));
-            data[offset + IQuadTransformer.NORMAL] = pack(shading.x) | pack(shading.y) << 8 | pack(shading.z) << 16;
+            data[offset + QuadLayout.COLOR] = vertexColor(points[i], light, lighting.petal);
+            int uv = offset + QuadLayout.UV0;
+            float u = (i == 0 || i == 3 ? u0 : u1) / 16f;
+            float v = (float) (i < 2 ? v0 : v1) / 16f;
+            data[uv] = Float.floatToRawIntBits(sprite.getU0() + (sprite.getU1() - sprite.getU0()) * u);
+            data[uv + 1] = Float.floatToRawIntBits(sprite.getV0() + (sprite.getV1() - sprite.getV0()) * v);
+            data[offset + QuadLayout.NORMAL] = pack(shading.x) | pack(shading.y) << 8 | pack(shading.z) << 16;
         }
         // Cherry petals carry their own color. The other species use block tint.
-        return new BakedQuad(data, style == Style.CHERRY ? -1 : 0, Direction.getNearest(normal.x, normal.y, normal.z),
-                sprite, FACE_NORMALS, false);
+        return QuadLayout.create(data, style == Style.CHERRY ? -1 : 0, Direction.getNearest(normal.x, normal.y, normal.z),
+                sprite, FACE_NORMALS);
     }
 
     // Both windings sample the same outward/upward field at shared vertices.

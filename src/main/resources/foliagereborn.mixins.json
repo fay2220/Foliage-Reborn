@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.foliagereborn.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "ProgramMixin",
+    "ShaderInstanceMixin",
+    "EmbeddiumSourceMixin",
+    "EmbeddiumUniformMixin",
+    "OculusSourceMixin",
+    "OculusUniformMixin"
+  ],
+  "injectors": { "defaultRequire": 0 }
+}

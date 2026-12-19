@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,5)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="foliagereborn"
+version="1.0.1"
+displayName="Foliage Reborn"
+displayTest="IGNORE_ALL_VERSION"
+description='''Layered foliage for eight tree species with configurable wind, interaction and distance-based detail.'''
+
+[[mixins]]
+config="foliagereborn.mixins.json"
+
+[[dependencies.foliagereborn]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.247,21.2)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.foliagereborn]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="CLIENT"

@@ -5,11 +5,12 @@
 | Component | Status |
 |---|---|
 | Minecraft Java 1.20.1 | ✅ Supported |
+| Minecraft Java 1.21.1 | Tested on Forge 52.1.0 with Java 21, stock renderer |
 | Forge 47.4.20 | ✅ Tested |
 | Java 17 | ✅ Supported |
 | Embeddium 0.3.31 | ✅ Tested |
 | Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.8.4 |
+| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.10.0 |
 | Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
 | Oak, Birch and Spruce Leaves | ✅ Supported |
 | Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
@@ -25,7 +26,26 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ## 🗺️ Roadmap
 
-### Current Build — v0.8.4
+### Current build — v1.0.0
+
+- [x] Port the eight species, LOD, contact, wind and settings to Minecraft 1.21.1
+- [x] Add three sparse cherry sprays and six canopy settings
+- [ ] Verify optional shader integrations on 1.21.1
+
+### Phases 7 and 9, v0.10.0
+
+- [x] Bend exposed foliage near moving players and mobs and let it recover
+- [x] Expose interaction and wind settings through Forge client config and the in-game menu
+- [x] Provide English and Thai labels, tooltips and an optional shortcut
+- [x] Check sample limits, camera-relative precision and recovery with `checkContacts` during `build`
+
+### Phase 6 wind and weather, v0.9.0
+
+- [x] Animate exposed leaf tips in the stock Forge and Embeddium terrain shaders
+- [x] Increase movement in rain and thunder and fade it in low skylight and at distance
+- [x] Keep shader packs in charge of their own terrain and shadow animation
+
+### v0.8.4
 
 - [x] Vary exposed sprays with four-block noise and soften convex canopy corners
 - [x] Angle the existing seam sprays across exposed stacks and stagger spruce tips
@@ -136,9 +156,6 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ### Later work
 
-- [ ] Dynamic wind animation
-- [ ] Weather-responsive foliage
-- [ ] Player and mob interaction
 - [ ] Expanded shader compatibility
 
 ---
@@ -161,6 +178,8 @@ See the [Phase 3 measurements](PROJECT_HISTORY.md#phase-3-distance-based-detail-
 
 ## 💻 Development
 
+See [wind and weather checks](PROJECT_HISTORY.md#phase-6-wind-and-weather-in-v090) for the stock terrain hooks, weather samples, controls and limitations. The release JAR declares the client mixins in its manifest. To compare movement with the same geometry, restart with `-Dfoliagereborn.disableWind=true` and disable shader packs.
+
 ### Requirements
 
 - JDK 17
@@ -181,9 +200,15 @@ See the [Phase 3 measurements](PROJECT_HISTORY.md#phase-3-distance-based-detail-
 sh gradlew build
 ```
 
-The compiled mod will be generated in `build/libs/`.
+The 1.20.1 mod is generated in `build/libs/`.
 
-Run `java tools/GenerateSprays.java` from the project root to regenerate the 24 optional fork, fan and spire sprites and their particle models. This overwrites those files. The build uses the checked-in PNGs directly.
+For the tested Windows 1.21.1 build, install Forge 52.1.0 in a Minecraft launcher and set `JAVA_HOME` to a JDK 21 installation. Pass the directory containing `versions` and `libraries` to the script. It compiles against the installed Forge client with official runtime names and writes the JAR to `build/1.21.1/libs/`.
+
+```powershell
+.\tools\BuildForge121.ps1 -Install "C:\Users\User\curseforge\minecraft\Install"
+```
+
+Run `java tools/GenerateSprays.java` from the project root to regenerate the 24 optional fork, fan and spire sprites plus three cherry branches and their particle models. Use `java tools/GenerateSprays.java --cherry-branches` for only the three branches. This overwrites those files. The build uses the checked-in PNGs directly.
 
 The build includes `checkLod`, a standalone Java check for section changes, threshold crossings, negative coordinates and teleports. Run it separately with `.\gradlew.bat checkLod` on Windows or `sh gradlew checkLod` on macOS and Linux.
 

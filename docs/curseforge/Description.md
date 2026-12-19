@@ -2,6 +2,8 @@ Acacia crowns spread wide over the savanna, mangrove leaves hang low over the wa
 
 Supported leaves include **oak, birch, spruce, jungle, acacia, dark oak, mangrove, and cherry**.
 
+With shader packs off, watch the leaf tips sway together as gusts move through the canopy. Wind picks up in rain and thunderstorms. When you enable a shader pack, the pack handles leaf movement and shadows.
+
 The change applies to trees already in your world and to leaves you place yourself. Try it on a hedge, a garden path, or a custom tree. Where leaves meet a log, the clusters spread across the bark so the branches look connected.
 
 The mod runs on your client and changes only how leaves look. Collision, leaf decay, and drops stay the same. Other leaf types keep their vanilla appearance.

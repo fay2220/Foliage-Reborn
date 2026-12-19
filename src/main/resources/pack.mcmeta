@@ -1,1 +1,1 @@
-{"pack": {"pack_format": 15, "description": "Foliage Reborn - 1.20.1"}}
+{"pack": {"pack_format": ${packFormat}, "description": "Foliage Reborn - ${minecraftVersion}"}}

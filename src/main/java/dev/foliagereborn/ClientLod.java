@@ -7,13 +7,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
 /** Only the client thread inspects chunks or asks the renderer to rebuild them. */
-@Mod.EventBusSubscriber(modid = FoliageReborn.ID, value = Dist.CLIENT)
 public final class ClientLod {
     private static final boolean DISABLED = Boolean.getBoolean("foliagereborn.disableLod");
     private static final int UPDATES_PER_TICK = 4;
@@ -26,9 +21,8 @@ public final class ClientLod {
         return grid.at(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
     }
 
-    @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (DISABLED || event.phase != TickEvent.Phase.END) return;
+    public static void tick() {
+        if (DISABLED) return;
         var mc = Minecraft.getInstance();
         if (world != mc.level) {
             world = mc.level;

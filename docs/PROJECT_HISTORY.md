@@ -18,9 +18,62 @@ Foliage Reborn is a Minecraft Java client-side Forge mod that replaces cubic lea
 
 ClientModels wraps oak, birch, spruce, jungle, acacia, dark oak, mangrove and cherry block models during atlas baking. Each species has its own required sprite pair, optional outer sprays, baked-model identity map and SprigMeshes cache. If either sprite is missing, the affected species keeps its original models. LeafModel (formerly OakModel) checks the six direct neighbors for walls, leaves and logs. A single log contact can trigger up to four additional checks for air around the log. SprigMeshes selects the geometry during chunk rebuild. Each corner has 32 profiles. Other slots retain 16. The atlas-local cache uses the slot, profile, sprite choice, six wall bits, four shade bands and a flat-panel flag. It holds up to 16,384 panels per species. Optional canopy lighting adds at most nine horizontal exposure cases. Primary log pairs ignore wall bits. Secondary log pairs reuse the wall field for up to 16 perpendicular clearance patterns per direction. No coordinates enter the mesh keys.
 
-At full detail, exposed leaves normally retain four corner folds and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, six 64 × 64 sprites for oak and five for each other supported species and tint index zero for green leaves. Cherry uses untinted sprites (index −1).
+At full detail, exposed leaves normally retain four corner folds and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, eight 64 × 64 sprites for cherry, six for oak and five for each remaining species and tint index zero for green leaves. Cherry uses untinted sprites (index −1).
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
+
+## v1.0.0, canopy controls, cherry branches and Forge 1.21.1
+
+The user selected full feature ports one version at a time, starting with 1.21.1. Each build declares one exact Minecraft target. Both share the terrain model, motion code and client settings. ClientPlatform handles model registration, partial ticks and background rendering. UVs interpolate between atlas bounds explicitly to account for the different units used by the two game versions.
+
+Cherry selects from four full and three sparse outer sprites with a default 65% chance of a sparse pair. The eighth sprite is the crown. The three new cutouts use the bark palette sampled from vanilla cherry logs. A 3-bit texture field still fits the seven outer sprites and the crown. The canopy page controls optional density, clustering, size, rotation, tilt and cherry branch share. Applying a shape change replaces each species cache before a terrain refresh. The default settings preserve the previous geometry on other species.
+
+A dedicated test mod placed a five by three canopy two blocks deep over a cherry log in a flat world. Tests covered stock Forge 47.4.20 and Bliss with Oculus on 1.20.1, and stock Forge 52.1.0 on 1.21.1. Captures included the canopy, the menu, changed settings and restored defaults. On 1.21.1 the terrain program reported three active contact samples while walking. Third-party shaders on 1.21.1 and live multiplayer remain unverified.
+
+## Phases 7 and 9, contact and settings in v0.10.0
+
+The user selected nearby player and mob response and a Forge client file with an in-game menu. Geometry, sprite masks, biome tint, log joins and LOD are unchanged. Once per client tick, ClientContacts samples the movement and dimensions of nearby players and mobs. Spectators, tiny movements and jumps over two blocks per tick are excluded. ContactField holds eight recent samples total, favors nearer motion and releases old samples with a smooth decay. Coordinates stay in doubles until the camera position has been subtracted. At the default settings the radius extends 0.9 blocks past the body and movement expires in 12 ticks. Contact is a proximity effect on the rendered tips. It has no line-of-sight, collision, server or pathfinding component.
+
+The cutout vertex shader reads a fixed-size uniform array and uses the existing atlas lookup to isolate outer sprites. No geometry is rebuilt for motion. On Oculus 1.8.0 the optional mixins check for compatible decoded vertices in both terrain cutout and shadow sources. They add contact to both together in memory. Built-in wind stays off on this path. Other shader packs and versions need individual checks. The legacy disableWind system property skips all motion hooks.
+
+The Forge CLIENT spec generates `config/foliagereborn-client.toml`. The menu stages edits until Done and writes the two sections together to avoid overlapping Forge file watcher reloads. Optional key binding and UI strings are available in English and Thai. The numeric `checkContacts` task runs alongside `checkLod`.
+
+### Verification on Forge 47.4.20
+
+The release JAR ran in three isolated single-player profiles with a separate test harness. In a fixed 1080 × 660 view of six oak blocks, the harness supplied movement for an invisible pig and a remote player. With wind off, a 480 × 410 crop at (300, 80) changed by more than 12 in at least one RGB channel on 18,345 pixels for the pig and 17,239 for the player on Forge. Embeddium 0.3.31 with Oculus 1.8.0 and shaders off gave 17,897 and 16,778. Both returned to the exact resting image after release and with the corresponding switch off. A separate walk with the local player also produced live samples.
+
+With Bliss active, the three hooked pack programs reported one contact during either simulated pass and zero after recovery or with the appropriate switch off. The pack animates independently, so the pixel comparison above excludes Bliss. The test also reloaded resources and opened the Thai menu with a temporary key binding. Done, Cancel and Defaults were exercised. A cold start with players off, recovery 21 and reach 125 read back those values. Editing the file while playing did not reliably refresh values. Use the menu for live changes. Live multiplayer, other shader packs and comparative frame times remain untested.
+
+## Phase 6, wind and weather in v0.9.0
+
+The user prioritized wind and weather ahead of the remaining species. v0.9.0 keeps the v0.8.4 geometry, textures, biome tint and LOD decisions. The client adds a vertex displacement to the stock Forge cutout-mipped program and the optional Embeddium 0.3.31 terrain program. Each hook recognizes the expected position calculation and leaves unfamiliar sources alone. The mixins target Forge 1.20.1 with both named and SRG method names. Recheck these hooks on any port.
+
+The atlas bake indexes 33 outer sprites in a bounded 128-entry table. The shader checks the actual UV bounds and leaves the crown textures used for log contacts, drapes and snow stationary. Both windings and both halves of a fold evaluate the same field. The local sprite height controls flex. A program receives the atlas table once and again after a reload. Camera offset, partial game time, rain and thunder are uniforms. The spatial and temporal periods are 256 blocks and 1,200 ticks. Sky light attenuates the wind, which fades from 48 to 96 blocks. Wind requires no mesh rebuild, extra geometry, server messages or new libraries.
+
+The mod adds no wave to the Bliss terrain or shadow programs. With Bliss enabled, its own waving settings govern both passes, including the extent of any weather response. The test confirmed that the stock wind binding was inactive with Bliss. No frame-by-frame shadow alignment measurement was made. Other shader packs remain unverified. Use `-Dfoliagereborn.disableWind=true` to skip the mod's shader changes.
+
+### Weather and forest checks
+
+Use the Phase 3 test forest below. Start each run at (10.5, −59.5, −35.5) before moving to the elevated and ground cameras. The stored camera position on world load can otherwise change section detail through hysteresis. The matched path produced 426,928 quads for 17,685 leaf blocks in the measurement volume at the elevated camera on all three builds. These are model counts before frustum culling. Each row below represents one run on the same Forge, Embeddium, Oculus and Bliss stack. FPS is 1,000 divided by the mean frame interval in milliseconds.
+
+| Version | Elevated FPS | Ground FPS | Elevated median GPU ms | Ground median GPU ms |
+|---|---:|---:|---:|---:|
+| 0.8.3 | 172.7 | 224.5 | 2.491 | 2.376 |
+| 0.8.4 | 215.0 | 223.0 | 2.485 | 2.370 |
+| 0.9.0 | 347.2 | 370.9 | 2.507 | 2.385 |
+
+The frame intervals varied substantially while the median GPU times were similar. These short runs do not establish a speedup or predict FPS in a full modpack. The exposed bark outline and log end at the foreground spruce remain visible. No geometry fix was attempted in the wind release.
+
+In v0.8.4 the forest test also looked up at pitch −90° from Y −59.95 at (X, Z) = (−30.5, −27.5), (−36.5, −54.5) and (42.5, −43.5). The columns directly overhead contained one, two and three leaf blocks. In the central 400 × 400 crop the daylight sky mask measured 23.22%, 28.23% and 18.63%. Each view includes gaps between trees. The three camera locations differ and cannot isolate the effect of layer count. No fourth unobstructed position with four layers was found in the search area.
+
+Capture the foreground spruce from (−0.4, −54.8, −1.1), yaw 138°, pitch 26° at 1080 × 660. A temporary test client drove clear, rainy and thunderstorm weather, then reloaded resources. A separate control repeated the same tick sequence after reload with rain and thunder levels set only during terrain rendering. This separates movement from falling rain, though a few residual particles were visible in the first frames. Run `java tools/MeasureWind.java` with 15 PNGs in chronological order, four ticks apart. Each entry is the mean percentage of pixels that changed between successive frames within the spruce crop. It does not measure physical displacement.
+
+| Shader packs off | Clear | Rain | Thunder | Bark control |
+|---|---:|---:|---:|---:|
+| Forge | 10.74% | 22.09% | 32.33% | 0.00% |
+| Embeddium with Oculus | 9.75% | 20.65% | 30.91% | 0.00% |
+
+The grass control averaged 0.0031% in clear conditions and zero in rain and thunder. The temporary test client and its weather controls are excluded from the mod.
 
 ## Canopy edges and seam coverage in v0.8.4
 
@@ -196,8 +249,7 @@ See the approved screenshots in images/bliss.png, images/forge.png and images/un
 - Add species-specific foliage for azalea and flowering azalea. Inspect the target Minecraft version's actual block registry when adding support for later versions.
 - Give each species a distinct silhouette and texture while maintaining the approved visual density and scale. Preserve azalea flowering appearance.
 - Profile longer travel in large modpacks and measure individual section rebuild costs separately from frame time.
-- Explore wind and weather animation, with movement stronger at tips and during storms. Add nearby player and mob responses with damped recovery.
-- Prevent double waving when shader packs already animate leaves. Terrain and shadow passes must agree. Bliss is the first target. Photon and Eclipse need separate verification.
+- Verify Photon and Eclipse separately. Preserve single ownership of waving across terrain and shadow passes.
 - Validate multiplayer compatibility and repeat the forest measurements across more hardware and shader packs.
 
 ## Technical cautions
