@@ -78,6 +78,7 @@ public final class ClientModels {
     public static void wrapLeaves(ModelEvent.ModifyBakingResult event) {
         var models = event.getModels();
         var active = new IdentityHashMap<Block, SprigMeshes>();
+        var sprays = new HashSet<TextureAtlasSprite>();
         for (var species : SPECIES) {
             var spray = sprite(models.get(species.spray()));
             var crown = sprite(models.get(species.crown()));
@@ -92,7 +93,10 @@ public final class ClientModels {
                 if (extra != null && !outer.contains(extra)) outer.add(extra);
             }
             active.put(species.block(), new SprigMeshes(species.style(), crown, outer));
+            sprays.addAll(outer);
         }
+        // Exclude the crown sprites used at the bark, under snow and on spruce drapes.
+        WindShader.setSprites(sprays);
         // Keep v0.7.1 wall masks for existing leaves, even in mixed builds.
         // Let the new foliage reach across the seam from its own side.
         var supported = Set.copyOf(active.keySet());

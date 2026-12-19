@@ -22,6 +22,37 @@ At full detail, exposed leaves normally retain four corner folds and two center 
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
 
+## Phase 6, wind and weather in v0.9.0
+
+The user prioritized wind and weather ahead of the remaining species. v0.9.0 keeps the v0.8.4 geometry, textures, biome tint and LOD decisions. The client adds a vertex displacement to the stock Forge cutout-mipped program and the optional Embeddium 0.3.31 terrain program. Each hook recognizes the expected position calculation and leaves unfamiliar sources alone. The mixins target Forge 1.20.1 with both named and SRG method names. Recheck these hooks on any port.
+
+The atlas bake indexes 33 outer sprites in a bounded 128-entry table. The shader checks the actual UV bounds and leaves the crown textures used for log contacts, drapes and snow stationary. Both windings and both halves of a fold evaluate the same field. The local sprite height controls flex. A program receives the atlas table once and again after a reload. Camera offset, partial game time, rain and thunder are uniforms. The spatial and temporal periods are 256 blocks and 1,200 ticks. Sky light attenuates the wind, which fades from 48 to 96 blocks. Wind requires no mesh rebuild, extra geometry, server messages or new libraries.
+
+The mod adds no wave to the Bliss terrain or shadow programs. With Bliss enabled, its own waving settings govern both passes, including the extent of any weather response. The test confirmed that the stock wind binding was inactive with Bliss. No frame-by-frame shadow alignment measurement was made. Other shader packs remain unverified. Use `-Dfoliagereborn.disableWind=true` to skip the mod's shader changes.
+
+### Weather and forest checks
+
+Use the Phase 3 test forest below. Start each run at (10.5, −59.5, −35.5) before moving to the elevated and ground cameras. The stored camera position on world load can otherwise change section detail through hysteresis. The matched path produced 426,928 quads for 17,685 leaf blocks in the measurement volume at the elevated camera on all three builds. These are model counts before frustum culling. Each row below represents one run on the same Forge, Embeddium, Oculus and Bliss stack. FPS is 1,000 divided by the mean frame interval in milliseconds.
+
+| Version | Elevated FPS | Ground FPS | Elevated median GPU ms | Ground median GPU ms |
+|---|---:|---:|---:|---:|
+| 0.8.3 | 172.7 | 224.5 | 2.491 | 2.376 |
+| 0.8.4 | 215.0 | 223.0 | 2.485 | 2.370 |
+| 0.9.0 | 347.2 | 370.9 | 2.507 | 2.385 |
+
+The frame intervals varied substantially while the median GPU times were similar. These short runs do not establish a speedup or predict FPS in a full modpack. The exposed bark outline and log end at the foreground spruce remain visible. No geometry fix was attempted in the wind release.
+
+In v0.8.4 the forest test also looked up at pitch −90° from Y −59.95 at (X, Z) = (−30.5, −27.5), (−36.5, −54.5) and (42.5, −43.5). The columns directly overhead contained one, two and three leaf blocks. In the central 400 × 400 crop the daylight sky mask measured 23.22%, 28.23% and 18.63%. Each view includes gaps between trees. The three camera locations differ and cannot isolate the effect of layer count. No fourth unobstructed position with four layers was found in the search area.
+
+Capture the foreground spruce from (−0.4, −54.8, −1.1), yaw 138°, pitch 26° at 1080 × 660. A temporary test client drove clear, rainy and thunderstorm weather, then reloaded resources. A separate control repeated the same tick sequence after reload with rain and thunder levels set only during terrain rendering. This separates movement from falling rain, though a few residual particles were visible in the first frames. Run `java tools/MeasureWind.java` with 15 PNGs in chronological order, four ticks apart. Each entry is the mean percentage of pixels that changed between successive frames within the spruce crop. It does not measure physical displacement.
+
+| Shader packs off | Clear | Rain | Thunder | Bark control |
+|---|---:|---:|---:|---:|
+| Forge | 10.74% | 22.09% | 32.33% | 0.00% |
+| Embeddium with Oculus | 9.75% | 20.65% | 30.91% | 0.00% |
+
+The grass control averaged 0.0031% in clear conditions and zero in rain and thunder. The temporary test client and its weather controls are excluded from the mod.
+
 ## Canopy edges and seam coverage in v0.8.4
 
 A second four-block noise sample and per-slot variation select one of four offsets for exposed sprays. A single open axis allows up to 0.34 blocks of movement before the root and wall limits. Corners facing two or three open axes pull in and use 93% or 84% of their previous radius. The two core folds, isolated blocks, snow supports and log attachments retain their previous geometry. Moving thin layers also exposed gaps near their edges in the first trials. The final version keeps the v0.8.3 geometry when both vertical faces are open, except on cherry.
@@ -196,8 +227,8 @@ See the approved screenshots in images/bliss.png, images/forge.png and images/un
 - Add species-specific foliage for azalea and flowering azalea. Inspect the target Minecraft version's actual block registry when adding support for later versions.
 - Give each species a distinct silhouette and texture while maintaining the approved visual density and scale. Preserve azalea flowering appearance.
 - Profile longer travel in large modpacks and measure individual section rebuild costs separately from frame time.
-- Explore wind and weather animation, with movement stronger at tips and during storms. Add nearby player and mob responses with damped recovery.
-- Prevent double waving when shader packs already animate leaves. Terrain and shadow passes must agree. Bliss is the first target. Photon and Eclipse need separate verification.
+- Add nearby player and mob responses with damped recovery.
+- Verify Photon and Eclipse separately. Preserve single ownership of waving across terrain and shadow passes.
 - Validate multiplayer compatibility and repeat the forest measurements across more hardware and shader packs.
 
 ## Technical cautions

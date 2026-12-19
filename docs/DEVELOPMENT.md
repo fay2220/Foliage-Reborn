@@ -9,7 +9,7 @@
 | Java 17 | ✅ Supported |
 | Embeddium 0.3.31 | ✅ Tested |
 | Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.8.4 |
+| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.9.0 |
 | Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
 | Oak, Birch and Spruce Leaves | ✅ Supported |
 | Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
@@ -25,7 +25,13 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ## 🗺️ Roadmap
 
-### Current Build — v0.8.4
+### Current Build — Phase 6 wind and weather, v0.9.0
+
+- [x] Animate exposed leaf tips in the stock Forge and Embeddium terrain shaders
+- [x] Increase movement in rain and thunder and fade it in low skylight and at distance
+- [x] Keep shader packs in charge of their own terrain and shadow animation
+
+### v0.8.4
 
 - [x] Vary exposed sprays with four-block noise and soften convex canopy corners
 - [x] Angle the existing seam sprays across exposed stacks and stagger spruce tips
@@ -136,8 +142,6 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 
 ### Later work
 
-- [ ] Dynamic wind animation
-- [ ] Weather-responsive foliage
 - [ ] Player and mob interaction
 - [ ] Expanded shader compatibility
 
@@ -160,6 +164,8 @@ Fully enclosed leaves use eight quads at full or medium detail and four at far d
 See the [Phase 3 measurements](PROJECT_HISTORY.md#phase-3-distance-based-detail-in-v070) for the test setup and results. The mod requires no additional libraries.
 
 ## 💻 Development
+
+See [wind and weather checks](PROJECT_HISTORY.md#phase-6-wind-and-weather-in-v090) for the stock terrain hooks, weather samples, controls and limitations. The release JAR declares the client mixins in its manifest. To compare movement with the same geometry, restart with `-Dfoliagereborn.disableWind=true` and disable shader packs.
 
 ### Requirements
 
