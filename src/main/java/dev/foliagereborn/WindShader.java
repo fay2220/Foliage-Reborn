@@ -2,6 +2,7 @@ package dev.foliagereborn;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
@@ -14,51 +15,60 @@ import org.slf4j.LoggerFactory;
 public final class WindShader {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
     static final boolean DISABLED = Boolean.getBoolean("foliagereborn.disableWind");
-    private static final int SLOTS = 128;
+    private static volatile String warning;
+    private static volatile Atlas confirmed;
+    private static int waiting;
     private static volatile Atlas atlas;
     private static boolean terrain;
     private static final Pattern MAIN = Pattern.compile("\\bvoid\\s+main\\s*\\(\\s*(?:void)?\\s*\\)\\s*\\{");
     private static final Pattern INIT = Pattern.compile("\\b_vert_init\\s*\\(\\s*\\)\\s*;");
 
-    // Index the outer sprites by 64-texel tiles. The shader checks the real
-    // bounds too, so neighboring atlas entries cannot inherit motion.
-    private record Atlas(float width, float height, float[] bounds) {}
+    private record Atlas(int width, int height, WindLookup lookup) {}
 
     static void setSprites(Set<TextureAtlasSprite> sprites) {
-        if (DISABLED || sprites.isEmpty()) {
-            atlas = null;
-            return;
-        }
-        var first = sprites.iterator().next();
-        int width = Math.round(first.contents().width() / (first.getU1() - first.getU0()));
-        int height = Math.round(first.contents().height() / (first.getV1() - first.getV0()));
-        float[] bounds = new float[SLOTS * 4];
-        int count = 0;
+        var rects = new ArrayList<WindLookup.Rect>();
+        int width = 0, height = 0;
         for (var sprite : sprites) {
             if (!sprite.contents().name().getNamespace().equals(FoliageReborn.ID)) continue;
-            // Only the top edge moves. A custom atlas may split that edge across tiles.
-            int y = sprite.getY() / 64;
-            int end = (sprite.getX() + sprite.contents().width() - 1) / 64;
-            for (int x = sprite.getX() / 64; x <= end; x++) {
-                int index = (x + 31 * y) & (SLOTS - 1);
-                int probes = 0;
-                while (bounds[index * 4 + 2] != 0 && ++probes < SLOTS) {
-                    index = (index + 1) & (SLOTS - 1);
-                }
-                if (probes == SLOTS) {
-                    LOG.warn("Leaf atlas exceeds wind lookup capacity, using static foliage");
-                    atlas = null;
-                    return;
-                }
-                bounds[index * 4] = sprite.getU0();
-                bounds[index * 4 + 1] = sprite.getV0();
-                bounds[index * 4 + 2] = sprite.getU1();
-                bounds[index * 4 + 3] = sprite.getV1();
-            }
-            count++;
+            int w = sprite.contents().width(), h = sprite.contents().height();
+            width = Math.round(w / (sprite.getU1() - sprite.getU0()));
+            height = Math.round(h / (sprite.getV1() - sprite.getV0()));
+            rects.add(new WindLookup.Rect(sprite.getX(), sprite.getY(), sprite.getX() + w, sprite.getY() + h));
         }
-        atlas = new Atlas(width / 64f, height / 64f, bounds);
-        LOG.info("Foliage Reborn wind atlas: {} sprays, {} x {}", count, width, height);
+        var lookup = DISABLED ? null : WindLookup.build(rects);
+        warning = null;
+        if (DISABLED) {
+            LOG.info("Foliage motion OFF (disableWind JVM flag)");
+            warning = "motionDisabled";
+        } else if (lookup == null) {
+            LOG.warn("Foliage motion OFF (cannot index {} sprites in {} x {} atlas)", rects.size(), width, height);
+            warning = "motionAtlas";
+        } else {
+            LOG.info("Foliage motion awaiting terrain binding ({} sprays, {} x {}, tile {}, probes {})",
+                    rects.size(), width, height, lookup.tile(), lookup.probes());
+        }
+        atlas = lookup == null ? null : new Atlas(width, height, lookup);
+    }
+
+    static String warning() {
+        return warning;
+    }
+
+    // Some renderers compile their programs only on the first world draw.
+    private static Atlas checking;
+
+    public static void checkBinding() {
+        var current = atlas;
+        if (current == null || current == confirmed) return;
+        if (checking != current) {
+            checking = current;
+            waiting = 0;
+        }
+        var mc = Minecraft.getInstance();
+        if (mc.level != null && mc.player != null && mc.getOverlay() == null && ++waiting == 200) {
+            warning = "motionMissing";
+            LOG.warn("Foliage motion unconfirmed after 200 world ticks. No compatible terrain program has bound the leaf uniforms. Check renderer and shader pack versions.");
+        }
     }
 
     public static String inject(String source, boolean embeddium) {
@@ -90,8 +100,12 @@ public final class WindShader {
 
     private static String insert(String source, int main, int end, String call) {
         try (var stream = WindShader.class.getResourceAsStream("/assets/foliagereborn/shaders/wind.glsl")) {
-            if (stream == null) return source;
-            String function = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            if (stream == null) {
+                LOG.warn("Missing wind.glsl, keeping original shader");
+                return source;
+            }
+            String function = new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("FR_RECT_PAIRS", Integer.toString(WindLookup.CAPACITY / 2));
             return source.substring(0, main) + function + "\n" + source.substring(main, end)
                     + "\n    " + call + source.substring(end);
         } catch (IOException error) {
@@ -143,10 +157,13 @@ public final class WindShader {
                 return;
             }
             if (uploaded != current) {
-                GL20.glUniform2f(tiles, current.width, current.height);
-                GL20.glUniform4fv(sprays, current.bounds);
+                var lookup = current.lookup;
+                GL20.glUniform4i(tiles, current.width, current.height, lookup.tile(), lookup.probes());
+                GL20.glUniform4iv(sprays, lookup.bounds());
+                confirmed = current;
+                warning = null;
                 uploaded = current;
-                LOG.info("Foliage Reborn interaction active on {} program {}", pack ? "pack" : "terrain", id);
+                LOG.info("Foliage motion OK on {} program {}", pack ? "pack (contact only)" : "terrain", id);
             }
             float partial = ClientPlatform.partialTick(mc);
             var eye = mc.gameRenderer.getMainCamera().getPosition();

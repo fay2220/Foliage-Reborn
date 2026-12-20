@@ -7,11 +7,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $Install = (Resolve-Path $Install).Path
 Set-Location "$PSScriptRoot/.."
+$release = (Get-Content gradle.properties -Raw | ConvertFrom-StringData).foliageVersion
+if (!$release) { throw 'Missing foliageVersion' }
 if (!(Test-Path $Renamer)) { throw 'Supply -Renamer with a ForgeAutoRenamingTool all.jar.' }
 $out = "build/neoforge-legacy"
-New-Item -ItemType Directory -Force "$out/classes","$out/libs" | Out-Null
+$stage = "$out/stage-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Force "$stage/classes","$out/libs" | Out-Null
 $out = (Resolve-Path $out).Path
-python tools/PrepareNeoForgeLegacy.py $out
+python tools/PrepareNeoForgeLegacy.py $stage $release
 if ($LASTEXITCODE) { throw 'Source preparation failed' }
 
 $paths = [ordered]@{}
@@ -42,10 +45,10 @@ for ($index = 0; $index -lt $raw.Count; $index++) {
     if ($LASTEXITCODE) { throw "Remap failed. See $out/remap-$index.log" }
 }
 $cp = "$out/named-0.jar;$out/named-1.jar;$out/named-2.jar;" + ($paths.Values -join ';')
-$files = (Get-ChildItem "$out/java" -Recurse -Filter *.java).FullName
-& "$Jdk/bin/javac.exe" --release 17 -proc:none -encoding UTF-8 -cp $cp -d "$out/classes" $files
+$files = (Get-ChildItem "$stage/java" -Recurse -Filter *.java).FullName
+& "$Jdk/bin/javac.exe" --release 17 -proc:none -encoding UTF-8 -cp $cp -d "$stage/classes" $files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$Jdk/bin/jar.exe" cfm "$out/named-mod.jar" "$out/MANIFEST.MF" -C "$out/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C "$out/resources" .
+& "$Jdk/bin/jar.exe" cfm "$out/named-mod.jar" "$stage/MANIFEST.MF" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C "$stage/resources" .
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
-& "$Jdk/bin/java.exe" -jar $Renamer --input "$out/named-mod.jar" --output "$out/libs/foliage-reborn-neoforge-1.20.1-1.2.2.jar" --names "$out/to-srg.tsrg" --lib "$out/named-0.jar" --lib "$out/named-1.jar" --lib "$out/named-2.jar" *> "$out/release.log"
+& "$Jdk/bin/java.exe" -jar $Renamer --input "$out/named-mod.jar" --output "$out/libs/foliage-reborn-neoforge-1.20.1-$release.jar" --names "$out/to-srg.tsrg" --lib "$out/named-0.jar" --lib "$out/named-1.jar" --lib "$out/named-2.jar" *> "$out/release.log"
 if ($LASTEXITCODE) { throw "Release remap failed. See $out/release.log" }

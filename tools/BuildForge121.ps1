@@ -3,6 +3,8 @@ param([Parameter(Mandatory)][string]$Install, [string]$Jdk = $env:JAVA_HOME)
 $ErrorActionPreference = 'Stop'
 $Install = (Resolve-Path $Install).Path
 Set-Location "$PSScriptRoot/.."
+$release = (Get-Content gradle.properties -Raw | ConvertFrom-StringData).foliageVersion
+if (!$release) { throw 'Missing foliageVersion' }
 $paths = [ordered]@{}
 foreach ($id in 'forge-52.1.0','1.21.1') {
     $profile = Get-Content "$Install/versions/$id/$id.json" -Raw | ConvertFrom-Json
@@ -15,7 +17,6 @@ foreach ($id in 'forge-52.1.0','1.21.1') {
         if (!$paths.Contains($key) -and (Test-Path $file)) { $paths[$key] = $file }
     }
 }
-$release = (Select-String -Path build.gradle -Pattern "^version = '([^']+)'").Matches.Groups[1].Value
 $out = "build/1.21.1"
 $stage = "$out/stage-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force "$stage/classes","$out/libs" | Out-Null

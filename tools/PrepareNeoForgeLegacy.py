@@ -15,7 +15,7 @@ for folder in ("src/main/java", "src/mc1.20.1/java"):
 resources = out / "resources"
 (resources / "META-INF").mkdir(parents=True, exist_ok=True)
 text = (root / "src/main/resources/META-INF/mods.toml").read_text(encoding="utf-8")
-for name, value in dict(release="1.2.2", loaderRange="[47,48)", forgeRange="[47.1.106,48)",
+for name, value in dict(release=sys.argv[2], loaderRange="[47,48)", forgeRange="[47.1.106,48)",
                         minecraftVersion="1.20.1").items():
     text = text.replace("${" + name + "}", value)
 (resources / "META-INF/mods.toml").write_text(text, encoding="utf-8")

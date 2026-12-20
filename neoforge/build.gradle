@@ -4,7 +4,9 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = '1.2.2'
+def releases = new Properties()
+file('../gradle.properties').withInputStream { releases.load(it) }
+version = releases.foliageVersion
 base.archivesName = 'foliage-reborn-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
@@ -23,6 +25,8 @@ sourceSets.main {
 }
 compileJava.dependsOn prepare
 processResources {
+    inputs.property 'release', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand release: project.version }
     from('../src/main/resources') {
         include 'assets/**', 'foliagereborn.mixins.json'
     }

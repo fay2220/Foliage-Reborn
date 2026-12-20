@@ -5,7 +5,6 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -46,45 +45,8 @@ public final class ClientModels {
         if (changed && mc.level != null) mc.levelRenderer.allChanged();
     }
 
-    // Keep Oak's existing resource names so texture overrides still resolve.
-    private record Species(Block block, SprigMeshes.Style style, ResourceLocation spray, ResourceLocation crown,
-                           List<ResourceLocation> extras) {
-        Species(Block block, SprigMeshes.Style style, String prefix) {
-            this(block, style, model(prefix + "leaf"), model(prefix + "crown"),
-                    extras(prefix.isEmpty() ? "oak_" : prefix));
-        }
-
-        private static List<ResourceLocation> extras(String prefix) {
-            var names = new ArrayList<ResourceLocation>();
-            if (prefix.equals("oak_")) names.add(model("oak_twig"));
-            for (String shape : List.of("fork", "fan", "spire")) names.add(model(prefix + shape));
-            if (prefix.equals("cherry_")) {
-                for (String shape : List.of("bough", "arch", "twig")) names.add(model(prefix + shape));
-            }
-            return List.copyOf(names);
-        }
-
-        private static ResourceLocation model(String name) {
-            return Objects.requireNonNull(ResourceLocation.tryBuild(FoliageReborn.ID, "block/" + name));
-        }
-    }
-
-    private static final Species[] SPECIES = {
-            new Species(Blocks.OAK_LEAVES, SprigMeshes.Style.OAK, ""),
-            new Species(Blocks.BIRCH_LEAVES, SprigMeshes.Style.BIRCH, "birch_"),
-            new Species(Blocks.SPRUCE_LEAVES, SprigMeshes.Style.SPRUCE, "spruce_"),
-            new Species(Blocks.JUNGLE_LEAVES, SprigMeshes.Style.JUNGLE, "jungle_"),
-            new Species(Blocks.ACACIA_LEAVES, SprigMeshes.Style.ACACIA, "acacia_"),
-            new Species(Blocks.DARK_OAK_LEAVES, SprigMeshes.Style.DARK_OAK, "dark_oak_"),
-            new Species(Blocks.MANGROVE_LEAVES, SprigMeshes.Style.MANGROVE, "mangrove_"),
-            new Species(Blocks.CHERRY_LEAVES, SprigMeshes.Style.CHERRY, "cherry_")
-    };
-
     public static boolean supports(BlockState state) {
-        for (var species : SPECIES) {
-            if (state.is(species.block())) return true;
-        }
-        return false;
+        return sources.containsKey(state.getBlock());
     }
 
     public static void reload() {
@@ -92,7 +54,7 @@ public final class ClientModels {
                 net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
         var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
-        for (var species : SPECIES) {
+        for (var species : LeafSpecies.vanilla(false)) {
             var spray = sprite(atlas.apply(species.spray()));
             var crown = sprite(atlas.apply(species.crown()));
             if (spray == null || crown == null) {

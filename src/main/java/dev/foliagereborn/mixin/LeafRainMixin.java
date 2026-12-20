@@ -2,21 +2,33 @@ package dev.foliagereborn.mixin;
 
 import dev.foliagereborn.RainDrips;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.ParticleUtils;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(LeavesBlock.class)
 abstract class LeafRainMixin {
-    // The base method only spawns blue rain drips in 1.20.1 and 1.21.1.
-    // Cherry petals run in the subclass after the call to super.
-    @Inject(method = {"animateTick", "m_214162_"}, at = @At("HEAD"), cancellable = true, remap = false)
-    private void foliageReborn$rain(BlockState state, Level level, BlockPos pos, RandomSource random, CallbackInfo ci) {
-        if (RainDrips.hasCanopy(state)) ci.cancel();
+    private static final String DRIP_ARGS = "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;"
+            + "Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/particles/ParticleOptions;)V";
+
+    // Official runtime names and the 1.20.1 SRG production name.
+    @Redirect(method = "animateTick", remap = false, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/ParticleUtils;spawnParticleBelow" + DRIP_ARGS))
+    private void foliageReborn$rain(Level level, BlockPos pos, RandomSource random, ParticleOptions particle) {
+        if (particle != ParticleTypes.DRIPPING_WATER || !RainDrips.hasCanopy(level.getBlockState(pos))) {
+            ParticleUtils.spawnParticleBelow(level, pos, random, particle);
+        }
+    }
+
+    @Redirect(method = "m_214162_", remap = false, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/ParticleUtils;m_272037_" + DRIP_ARGS))
+    private void foliageReborn$rainSrg(Level level, BlockPos pos, RandomSource random, ParticleOptions particle) {
+        foliageReborn$rain(level, pos, random, particle);
     }
 }

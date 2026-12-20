@@ -1,4 +1,4 @@
-# NeoForge ports, version 1.0.1
+# NeoForge ports
 
 Minecraft 1.20.1 targets legacy NeoForge 47.1.106 with Java 17. Minecraft 1.21.1 targets NeoForge 21.1.247 with Java 21. Install only the matching JAR in a client profile.
 
@@ -15,7 +15,11 @@ Output folders are `build/neoforge-legacy/libs` and `build/neoforge/libs`. These
 
 A standard ModDevGradle project for 1.21.1 is in `neoforge`. It runs the same adapter generator. Run `gradlew.bat -p neoforge build` with Java 21 and Python. This Gradle route has not been verified.
 
-## Verification
+## Verification after v1.2.2
+
+Both offline builds compile the shared ten-type renderer. Both clients loaded 74 motion sprites and passed the rain and leaf switch scene with the standard renderer. On 1.20.1, a test pack replaced all 84 images with synthetic 128 × 128 cutouts. The lookup switched to 128-texel tiles and the terrain shader bound successfully. See [development notes](DEVELOPMENT.md) for the loader matrix.
+
+## Original v1.0.1 verification
 
 Both release JARs were loaded in isolated Minecraft profiles with only a separate test helper. Tests entered a flat world, rendered a cherry canopy, opened canopy settings, changed density, clustering, size, rotation, tilt and cherry branches, saved changes, then restored defaults. A second scene showed all eight leaf species. Model bake logs reported all eight species and 36 outer motion sprites. Built-in motion shader bindings were active.
 

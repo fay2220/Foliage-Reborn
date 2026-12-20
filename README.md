@@ -1,8 +1,8 @@
 # Foliage Reborn
 
-**v1.2.2 Â· Minecraft Java Edition 1.20.1 and 1.21.1 Â· Forge and NeoForge (Fabric 1.0.1 available separately) Â· Client-side**
+**v1.2.2 · Minecraft Java Edition 1.20.1 and 1.21.1 · Forge and NeoForge (Fabric 1.0.1 available separately) · Client-side**
 
-Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraftâ€™s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
+Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
 ![Mixed forest in Foliage Reborn 0.9.0 with Bliss shaders](docs/images/forest-0.9.0.png)
 
@@ -20,15 +20,19 @@ Choose the JAR matching your Minecraft profile. Use only one loader and one matc
 | 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.2.2.jar` |
 | 1.21.1 | NeoForge 21.1.247 | 21 | `foliage-reborn-neoforge-1.21.1-1.2.2.jar` |
 
-Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profileâ€™s `mods` folder. Launch the matching profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
+Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profile’s `mods` folder. Launch the matching profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
 
 ## Try it in your world
 
 Try **oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea** in Creative mode. Forge and NeoForge 1.2.0 add the two azaleas. Fabric 1.0.1 still supports the first eight types.
 
-Each leaf block has a 20% chance of getting a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
+On Forge and NeoForge, each leaf block has a 20% chance of getting a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
 
 The mod changes only what you see. Leaf blocks behave and drop items as usual. No extra mods or resource packs are required.
+
+Fabric 1.0.1 has eight leaf types, distance detail, wind, contact and canopy settings. It keeps vanilla rain particles and has no per-type switches or mixed branch rolls.
+
+Foliage Reborn supplies the geometry of enabled leaves. Another mod or pack that replaces those same models can change the result. On Forge and NeoForge, turn off the affected type to use its original model.
 
 ## After the rain
 
@@ -40,15 +44,15 @@ Open **Mods → Foliage Reborn → Config** on Forge or NeoForge. In **Leaf type
 
 ## Shape your trees
 
-On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods â†’ Foliage Reborn â†’ Config**. Select **Canopy**. The first five controls affect all enabled species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
+On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods → Foliage Reborn → Config**. Select **Canopy**. The first five controls affect all enabled species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | Density | 100% | Adds or removes optional nearby sprays while preserving corner coverage. |
-| Clustering | 100% | Higher values pull outer sprays closer to each blockâ€™s center. |
+| Clustering | 100% | Higher values pull outer sprays closer to each block’s center. |
 | Spray size | 100% | Scales outer sprays uniformly. |
-| Rotation | 0Â° | Turns the sprays around the vertical axis. |
-| Tilt | 0Â° | Positive angles lower the tips. Negative angles raise them. |
+| Rotation | 0° | Turns the sprays around the vertical axis. |
+| Tilt | 0° | Positive angles lower the tips. Negative angles raise them. |
 | Cherry branches | 65% | Adjusts the original sparse blossom sprays. The 20% branch chance is independent. |
 
 ![Cherry canopy in Forge 1.20.1 with Bliss](docs/images/cherry-1.0.0.png)
@@ -57,7 +61,7 @@ On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods â†’ 
 
 Walk along a hedge or lead an animal past it. The outer leaves bend as you brush against them and settle back in about 0.6 seconds by default. The effect also follows other players. Spectators leave the foliage still.
 
-On Fabric, press **F8**. On Forge and NeoForge, open **Mods â†’ Foliage Reborn â†’ Config**. To open the same menu while playing, assign **Foliage Reborn settings** under **Options â†’ Controls â†’ Key Binds â†’ Miscellaneous**. The shortcut starts unbound.
+On Fabric, press **F8**. On Forge and NeoForge, open **Mods → Foliage Reborn → Config**. To open the same menu while playing, assign **Foliage Reborn settings** under **Options → Controls → Key Binds → Miscellaneous**. The shortcut starts unbound.
 
 - Toggle **Players** and **Mobs** separately. **Bend** controls how far the tips move. **Reach** extends the effect beyond the body, with 100% equal to one block.
 - **Recovery** sets how long the movement lasts in ticks, with 20 ticks per second. **Tracking** limits how far from the camera the mod looks for movement.

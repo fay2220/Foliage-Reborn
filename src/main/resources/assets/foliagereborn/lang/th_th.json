@@ -1,4 +1,7 @@
 {
+  "foliagereborn.config.motionDisabled": "ปิดการเคลื่อนไหวด้วย disableWind",
+  "foliagereborn.config.motionAtlas": "ปิดการเคลื่อนไหวเพราะโหลดลายใบไม้ไม่ได้",
+  "foliagereborn.config.motionMissing": "ยังไม่พบระบบขยับใบไม้ ตรวจสอบ log",
   "foliagereborn.config.canopyPage": "ทรงพุ่ม",
   "foliagereborn.config.motionPage": "การเคลื่อนไหว",
   "foliagereborn.config.leavesPage": "ชนิดใบไม้",

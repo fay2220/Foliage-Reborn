@@ -2,10 +2,19 @@
   "schemaVersion": 1,
   "id": "foliagereborn",
   "name": "Foliage Reborn",
-  "version": "1.0.1",
+  "version": "${release}",
+  "authors": ["likehee"],
+  "license": "All Rights Reserved",
+  "icon": "assets/foliagereborn/textures/block/oak_branch_20.png",
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/foliage-reborn",
+    "sources": "https://github.com/fay2220/Foliage-Reborn",
+    "issues": "https://github.com/fay2220/Foliage-Reborn/issues"
+  },
   "environment": "client",
   "mixins": [
-    "foliagereborn.fabric.mixins.json"
+    "foliagereborn.fabric.mixins.json",
+    "foliagereborn.fabric.motion.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.0",

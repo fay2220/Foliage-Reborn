@@ -1,4 +1,7 @@
 {
+  "foliagereborn.config.motionDisabled": "Motion off (disableWind flag)",
+  "foliagereborn.config.motionAtlas": "Motion off: leaf atlas unavailable",
+  "foliagereborn.config.motionMissing": "Motion unconfirmed. Check renderer log.",
   "foliagereborn.config.canopyPage": "Canopy",
   "foliagereborn.config.motionPage": "Motion",
   "foliagereborn.config.leavesPage": "Leaf types",

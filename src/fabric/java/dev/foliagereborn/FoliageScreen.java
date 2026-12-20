@@ -107,7 +107,9 @@ public final class FoliageScreen extends Screen {
         ClientPlatform.background(this, graphics, mouseX, mouseY, partial);
         super.render(graphics, mouseX, mouseY, partial);
         int y = height / 2 - 74;
-        graphics.drawCenteredString(font, title, width / 2, y - 37, 0xffffff);
+        String warning = WindShader.warning();
+        graphics.drawCenteredString(font, warning == null ? title : label(warning),
+                width / 2, y - 37, warning == null ? 0xffffff : 0xffbb66);
         graphics.drawCenteredString(font, label(canopy ? "canopy" : "touch"), width / 2, y - 14, 0xb0e28d);
         if (!canopy) graphics.drawCenteredString(font, label("air"), width / 2, y + 74, 0xb0e28d);
         if (canopy) {

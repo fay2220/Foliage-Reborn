@@ -10,6 +10,7 @@ import dev.foliagereborn.*;
 abstract class TickMixin {
     @Inject(method = {"tick", "method_1574"}, at = @At("TAIL"), remap = false)
     private void foliageReborn$tick(CallbackInfo ci) {
+        WindShader.checkBinding();
         ClientContacts.tick();
         ClientLod.tick();
     }

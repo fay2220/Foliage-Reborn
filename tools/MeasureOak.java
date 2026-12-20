@@ -54,10 +54,11 @@ public class MeasureOak {
     }
 
     public static void main(String[] args) throws IOException {
-        boolean side = false, multi = false;
+        boolean side = false, multi = false, checkMesh = false;
         int first = 0;
         while (first < args.length && args[first].startsWith("--")) {
             switch (args[first++]) {
+                case "--check-mesh" -> checkMesh = true;
                 case "--side" -> side = true;
                 case "--multi" -> multi = true;
                 default -> throw new IllegalArgumentException("Unknown option " + args[first - 1]);
@@ -97,6 +98,11 @@ public class MeasureOak {
                 System.out.printf(Locale.ROOT, "%s,%d,%d,%.4f,%.6f,%.6f,%.6f,%d%n", file.getName(),
                         count, width * height, 100.0 * count / (width * height), x, vertical,
                         (x + vertical) / 2, gaps);
+                // Only for MeshChecks' orthographic v1.2.2 fixture, never for in-game screenshots.
+                if (checkMesh && distance == 1 && (Math.abs(count - 13186) > 50 || gaps != 12
+                        || !(Math.abs(x - 0.065141) < 0.002 && Math.abs(vertical - 0.063823) < 0.002))) {
+                    throw new AssertionError("Oak underside mask changed. Inspect " + file);
+                }
             }
         }
     }

@@ -37,10 +37,16 @@ public final class FoliageScreen extends Screen {
     private enum Page { MOTION, CANOPY, LEAVES }
     private Page page = Page.MOTION;
 
+    private static int reloadDelay;
+
+    static void tickReload() {
+        if (reloadDelay > 0 && --reloadDelay == 0 && FoliageConfig.loaded()) ClientModels.updateShape();
+    }
+
     @SubscribeEvent
     public static void reloaded(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == SPEC) {
-            net.minecraft.client.Minecraft.getInstance().execute(ClientModels::updateShape);
+            net.minecraft.client.Minecraft.getInstance().execute(() -> reloadDelay = 5);
         }
     }
     private static ModConfig clientConfig;
@@ -150,6 +156,7 @@ public final class FoliageScreen extends Screen {
             switches.forEach(this::stage);
             numbers.forEach((key, value) -> stage(key.value(), value));
             SPEC.save();
+            reloadDelay = 0;
             ClientModels.updateShape();
             onClose();
         }).bounds(right + 52, bottom, 98, 20).build());
@@ -165,7 +172,9 @@ public final class FoliageScreen extends Screen {
         ClientPlatform.background(this, graphics, mouseX, mouseY, partial);
         super.render(graphics, mouseX, mouseY, partial);
         int y = height / 2 - 74;
-        graphics.drawCenteredString(font, title, width / 2, y - 37, 0xffffff);
+        String warning = WindShader.warning();
+        graphics.drawCenteredString(font, warning == null ? title : label(warning),
+                width / 2, y - 37, warning == null ? 0xffffff : 0xffbb66);
         graphics.drawCenteredString(font, label(switch (page) {
             case MOTION -> "touch";
             case CANOPY -> "canopy";

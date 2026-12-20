@@ -3,6 +3,8 @@ param([Parameter(Mandatory)][string]$Install, [string]$Jdk = $env:JAVA_HOME)
 $ErrorActionPreference = 'Stop'
 $Install = (Resolve-Path $Install).Path
 Set-Location "$PSScriptRoot/.."
+$release = (Get-Content gradle.properties -Raw | ConvertFrom-StringData).foliageVersion
+if (!$release) { throw 'Missing foliageVersion' }
 $paths = [ordered]@{}
 foreach ($id in 'neoforge-21.1.247','1.21.1') {
     $profile = Get-Content "$Install/versions/$id/$id.json" -Raw | ConvertFrom-Json
@@ -26,5 +28,8 @@ if ($LASTEXITCODE) { throw 'Source preparation failed' }
 $files = (Get-ChildItem "$stage/java" -Recurse -File -Filter *.java).FullName
 & "$Jdk/bin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp $cp -d "$stage/classes" $files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-1.2.2.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C src/neoforge/resources .
+Copy-Item src/neoforge/resources/* "$stage/classes" -Recurse
+$metadata = "$stage/classes/META-INF/neoforge.mods.toml"
+[IO.File]::WriteAllText((Resolve-Path $metadata).Path, (Get-Content $metadata -Raw).Replace('${release}', $release))
+& "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-$release.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json
 if ($LASTEXITCODE) { throw 'JAR creation failed' }

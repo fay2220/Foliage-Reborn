@@ -2,7 +2,7 @@
 
 ## Goal
 
-Foliage Reborn is a Minecraft Java client-side Forge mod that replaces cubic leaf models with full, layered foliage. The user wants all vanilla tree leaf types eventually. Minecraft pixel art must remain recognizable while the silhouette reads as a natural canopy from below, beside the trunk, and close up.
+Foliage Reborn is a Minecraft Java client-side mod for Forge and NeoForge with a separate Fabric build that replaces cubic leaf models with full, layered foliage. The user wants all vanilla tree leaf types eventually. Minecraft pixel art must remain recognizable while the silhouette reads as a natural canopy from below, beside the trunk, and close up.
 
 ## Design conversation
 
@@ -16,11 +16,17 @@ Foliage Reborn is a Minecraft Java client-side Forge mod that replaces cubic lea
 
 ## Current implementation
 
-ClientModels wraps oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea block models during atlas baking. Each species has its own required sprite pair, optional outer sprays, baked-model identity map and SprigMeshes cache. If either sprite is missing, the affected species keeps its original models. LeafModel (formerly OakModel) checks the six direct neighbors for walls, leaves and logs. A single log contact can trigger up to four additional checks for air around the log. SprigMeshes selects the geometry during chunk rebuild. Each corner has 32 profiles. Other slots retain 16. The atlas-local cache uses the slot, profile, sprite choice, six wall bits, four shade bands and a flat-panel flag. It holds up to 16,384 panels per species. Optional canopy lighting adds at most nine horizontal exposure cases. Primary log pairs ignore wall bits. Secondary log pairs reuse the wall field for up to 16 perpendicular clearance patterns per direction. No coordinates enter the mesh keys.
+ClientModels wraps oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea block models during atlas baking. Each species has its own required sprite pair, optional outer sprays, baked-model identity map and SprigMeshes cache. If either sprite is missing, the affected species keeps its original models. LeafModel delegates to LeafGeometry, which checks the six direct neighbors for walls, leaves and logs. A single log contact can trigger up to four additional checks for air around the log. SprigMeshes selects the geometry during chunk rebuild. Each corner has 32 profiles. Other slots retain 16. The atlas-local cache uses the slot, profile, sprite choice, six wall bits, four shade bands and a flat-panel flag. It holds up to 16,384 panels per species. Optional canopy lighting adds at most nine horizontal exposure cases. Primary log pairs ignore wall bits. Secondary log pairs reuse the wall field for up to 16 perpendicular clearance patterns per direction. No coordinates enter the mesh keys.
 
-At full detail, exposed leaves normally retain four corner folds and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, eleven 64 × 64 sprites for cherry, nine for oak and eight for each remaining species. Ordinary green sprays keep block tint. Mixed bark sprites, both azaleas and cherry use authored colors.
+At full detail, exposed leaves normally retain four paired corner sprays and two center folds. Four-block value noise varies the optional fringe and the probability of omitting a decoration from 10% to 20%. Enclosed leaves retain only the two center folds. Logs and snow reserve decoration slots first. If more than two are needed they replace corner slots in order. No block exceeds eight folds or 32 quads. Rendering uses cutout-mipped terrain, eleven 64 × 64 sprites for cherry, nine for oak and eight for each remaining species. Ordinary green sprays keep block tint. Mixed bark sprites, both azaleas and cherry use authored colors.
 
 The default lighting uses the v0.5.2 blend of 48% block-local radial direction and 52% up. The height gradient and 3.5% shading per pair of leaf neighbors remain in place. Random brightness jitter stays within ±2.5%. Vanilla corner AO is disabled because it extrapolates outside the block. In v0.5.4 the optional canopy normal field estimates the open side from the horizontal imbalance of neighboring leaves and logs. It is a local approximation. Shader packs may reinterpret vertex normals.
+
+## After v1.2.2, compatibility preparation
+
+The shared leaf catalog separates vanilla styles from optional aliases. No external mod is required. Forge and NeoForge coalesce config file notifications for five client ticks. Done still applies immediately. Only actual shape or leaf toggle changes trigger a terrain refresh. The rain hook filters the vanilla dripping water call inside LeavesBlock. The adaptive motion lookup and diagnostic messages are documented in [development notes](DEVELOPMENT.md).
+
+The new orthographic Oak fixture uses unchanged v1.2.2 SprigMeshes and cutouts. It recorded 13,186 sky pixels out of 210,752 (6.2566%), one-block correlations of 0.065141 and 0.063823, and 12 large gaps. This is a CPU regression reference. The older in-game measurements below use a different projection.
 
 ## v1.2.2, paired corner sprays
 
@@ -272,10 +278,10 @@ See the approved screenshots in images/bliss.png, images/forge.png and images/un
 
 ## Planned work
 
-- Add species-specific foliage for azalea and flowering azalea. Inspect the target Minecraft version's actual block registry when adding support for later versions.
+- Check optional leaf IDs and tint behavior against each target registry. Test both with and without the optional mod.
 - Give each species a distinct silhouette and texture while maintaining the approved visual density and scale. Preserve azalea flowering appearance.
 - Profile longer travel in large modpacks and measure individual section rebuild costs separately from frame time.
-- Verify Photon and Eclipse separately. Preserve single ownership of waving across terrain and shadow passes.
+- Verify contact and shadows separately on Photon and Eclipse. Preserve single ownership of waving across terrain and shadow passes.
 - Validate multiplayer compatibility and repeat the forest measurements across more hardware and shader packs.
 
 ## Technical cautions

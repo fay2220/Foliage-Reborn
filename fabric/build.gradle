@@ -3,7 +3,9 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = '1.0.1'
+def releases = new Properties()
+file('../gradle.properties').withInputStream { releases.load(it) }
+version = releases.fabricVersion
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 repositories {
@@ -21,7 +23,8 @@ dependencies {
 def shared = tasks.register('copyShared', Sync) {
     from('../src/main/java') {
         include '**/SprigMeshes.java', '**/LodGrid.java', '**/ContactField.java',
-                '**/ClientLod.java', '**/ClientContacts.java', '**/WindShader.java'
+                '**/ClientLod.java', '**/ClientContacts.java', '**/WindShader.java', '**/WindLookup.java',
+                '**/LeafGeometry.java', '**/LeafSpecies.java'
     }
     into layout.buildDirectory.dir('shared')
 }
@@ -32,6 +35,8 @@ sourceSets.main {
     resources.srcDirs = ['../src/fabric/resources']
 }
 processResources {
+    inputs.property 'release', project.version
+    filesMatching('fabric.mod.json') { expand release: project.version }
     from('../src/main/resources') { include 'assets/**' }
 }
 tasks.withType(JavaCompile).configureEach {

@@ -1,7 +1,7 @@
 uniform vec4 frWeather;
 uniform vec2 frEye;
-uniform vec2 frTiles;
-uniform vec4 frSprays[128];
+uniform ivec4 frTiles;
+uniform ivec4 frSprays[FR_RECT_PAIRS];
 uniform float frDistance;
 uniform int frCount;
 uniform vec4 frBodies[8];
@@ -10,13 +10,18 @@ uniform float frBend;
 
 // Atlas coordinates are identical on both windings and on the shared fold.
 float frFlex(vec2 uv) {
-    ivec2 tile = ivec2(floor(uv * frTiles));
-    int start = (tile.x + 31 * tile.y) & 127;
-    for (int i = 0; i < 128; ++i) {
-        vec4 r = frSprays[(start + i) & 127];
-        if (r.z == 0.0) break;
-        if (all(greaterThan(uv, r.xy)) && all(lessThan(uv, r.zw))) {
-            vec2 local = (uv - r.xy) / (r.zw - r.xy);
+    vec2 pixel = uv * vec2(frTiles.xy);
+    ivec2 tile = ivec2(pixel) / frTiles.z;
+    int start = tile.x + 31 * tile.y;
+    for (int i = 0; i < frTiles.w; ++i) {
+        int slot = (start + i) & (2 * FR_RECT_PAIRS - 1);
+        ivec4 pair = frSprays[slot >> 1];
+        ivec2 rect = (slot & 1) == 0 ? pair.xy : pair.zw;
+        if (rect.y == 0) break;
+        vec2 lo = vec2(rect.x & 65535, (rect.x >> 16) & 65535);
+        vec2 hi = vec2(rect.y & 65535, (rect.y >> 16) & 65535);
+        if (all(greaterThan(pixel, lo)) && all(lessThan(pixel, hi))) {
+            vec2 local = (pixel - lo) / (hi - lo);
             return (1.0 - smoothstep(0.02, 0.9, local.y)) * (0.72 + 0.56 * abs(local.x - 0.5));
         }
     }

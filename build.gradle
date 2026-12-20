@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = '1.2.2'
+version = providers.gradleProperty('foliageVersion').get()
 def mc = findProperty('mc') ?: '1.20.1'
 def targets = ['1.20.1': ['47.4.20',17], '1.21.1': ['52.1.0',21]]
 if (!targets.containsKey(mc)) throw new GradleException("Unsupported Minecraft version $mc")
@@ -62,3 +62,32 @@ tasks.register('checkContacts', JavaExec) {
     mainClass = 'dev.foliagereborn.ContactChecks'
 }
 check.dependsOn checkContacts
+
+// Compile the production geometry against small headless atlas/quad adapters.
+// Nothing from this source set is packaged in the client JAR.
+sourceSets { meshCheck }
+compileMeshCheckJava {
+    source fileTree('src/main/java') {
+        include '**/SprigMeshes.java', '**/LodGrid.java', '**/WindLookup.java'
+    }
+    source file('tools/MeasureOak.java')
+}
+dependencies {
+    meshCheckImplementation 'org.joml:joml:1.10.5'
+    meshCheckImplementation 'com.google.guava:guava:31.1-jre'
+}
+def panel = layout.buildDirectory.file('verification/meshCheck/oak.png')
+tasks.register('checkMeshes', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.meshCheck.runtimeClasspath
+    mainClass = 'dev.foliagereborn.MeshChecks'
+    args panel.get().asFile
+}
+tasks.register('checkPanel', JavaExec) {
+    group = 'verification'
+    dependsOn checkMeshes
+    classpath = sourceSets.meshCheck.runtimeClasspath
+    mainClass = 'MeasureOak'
+    args '--multi', '--check-mesh', panel.get().asFile
+}
+check.dependsOn checkPanel

@@ -1,3 +1,4 @@
+issueTrackerURL="https://github.com/fay2220/Foliage-Reborn/issues"
 modLoader="javafml"
 loaderVersion="${loaderRange}"
 license="All Rights Reserved"
@@ -6,6 +7,9 @@ license="All Rights Reserved"
 modId="foliagereborn"
 version="${release}"
 displayName="Foliage Reborn"
+authors="likehee"
+displayURL="https://www.curseforge.com/minecraft/mc-mods/foliage-reborn"
+logoFile="assets/foliagereborn/textures/block/oak_branch_20.png"
 displayTest="IGNORE_ALL_VERSION"
 description='''Layered foliage for ten leaf types with individual switches, wind, rain drips, contact effects and distance-based detail.'''
 

@@ -1,0 +1,129 @@
+package dev.foliagereborn;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import javax.imageio.ImageIO;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import static net.minecraft.client.renderer.texture.TextureAtlasSprite.load;
+
+public final class MeshChecks {
+    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65);
+
+    private static SprigMeshes meshes(SprigMeshes.Style style) throws IOException {
+        String type = style.name().toLowerCase(Locale.ROOT) + "_";
+        String prefix = style == SprigMeshes.Style.OAK ? "" : type;
+        var outer = new ArrayList<TextureAtlasSprite>();
+        outer.add(load(prefix + "leaf"));
+        if (prefix.isEmpty()) outer.add(load("oak_twig"));
+        for (var name : List.of("fork", "fan", "spire")) outer.add(load(type + name));
+        if (style == SprigMeshes.Style.CHERRY) {
+            for (var name : List.of("bough", "arch", "twig")) outer.add(load(type + name));
+        }
+        return new SprigMeshes(style, load(prefix + "crown"), outer, List.of(load(type + "branch_80"),
+                load(type + "branch_50"), load(type + "branch_20")), DEFAULT);
+    }
+
+    private static List<BakedQuad> sample(SprigMeshes mesh, int i, LodGrid.Detail detail) {
+        int walls = i & 63;
+        int logs = (i & 64) == 0 ? 0 : walls & ((i >> 2) | 1);
+        int leaves = (i >> 4) & 63 & ~walls;
+        boolean snow = (walls & 2) == 0 && (leaves & 2) == 0 && (i & 128) != 0;
+        return mesh.get(i % 31 - 16, i % 17 - 64, i / 31 - 16, walls, leaves, snow,
+                ((walls | leaves) & 1) == 0, logs, 0, 0, detail);
+    }
+
+    private static float value(BakedQuad q, int index) {
+        return Float.intBitsToFloat(q.data()[index]);
+    }
+
+    private static void check(List<BakedQuad> a, List<BakedQuad> b, int i) {
+        if (a.isEmpty() || a.size() > 32 || a.size() != b.size()) throw new AssertionError("quad count " + i);
+        for (int j = 0; j < a.size(); j++) {
+            var q = a.get(j);
+            var other = b.get(j);
+            if (!Arrays.equals(q.data(), other.data()) || q.tint() != other.tint() || q.side() != other.side()
+                    || !q.sprite().name().equals(other.sprite().name())) throw new AssertionError("cache order " + i);
+            for (int offset = 0; offset < 32; offset += 8) {
+                for (int axis = 0; axis < 3; axis++) {
+                    float p = value(q, offset + axis);
+                    if (!(p >= -0.701f && p <= 1.701f)) throw new AssertionError("position " + p + " at " + i);
+                    int lowFace = axis == 0 ? 4 : axis == 1 ? 0 : 2;
+                    if ((i & 64) == 0 && (((i >> lowFace & 1) != 0 && p < 0.009f)
+                            || ((i >> (lowFace + 1) & 1) != 0 && p > 0.991f))) {
+                        throw new AssertionError("wall " + i + " at " + p);
+                    }
+                }
+                for (int axis = 4; axis <= 5; axis++) {
+                    float uv = value(q, offset + axis);
+                    if (!(uv >= 0 && uv <= 1)) throw new AssertionError("UV " + uv);
+                }
+            }
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        WindChecks.run();
+        for (var style : SprigMeshes.Style.values()) {
+            var forward = meshes(style);
+            var reverse = meshes(style);
+            var details = LodGrid.Detail.values();
+            var samples = new ArrayList<List<BakedQuad>>();
+            for (var detail : details) {
+                for (int i = 0; i < 1024; i++) samples.add(sample(forward, i, detail));
+                var enclosed = forward.get(0, 0, 0, 0, 63, false, false, 0, 0, 0, detail);
+                if (enclosed.size() != (detail == LodGrid.Detail.FAR ? 4 : 8)) throw new AssertionError(style);
+            }
+            // Include distance changes in the reversed traversal to catch flat/full key collisions.
+            for (int n = samples.size() - 1; n >= 0; n--) {
+                int i = n % 1024;
+                check(samples.get(n), sample(reverse, i, details[n / 1024]), i);
+            }
+        }
+        panel(meshes(SprigMeshes.Style.OAK), new File(args[0]));
+    }
+
+    // Orthographic underside mask. Sample the shipped cutouts without lighting, mipmaps or GPU state.
+    private static void panel(SprigMeshes mesh, File output) throws IOException {
+        var image = new BufferedImage(1080, 660, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        graphics.setColor(java.awt.Color.WHITE);
+        graphics.fillRect(0, 0, 1080, 660);
+        graphics.dispose();
+        for (int z = 13; z <= 18; z++) {
+            for (int x = 11; x <= 20; x++) {
+                int leaves = (x > 11 ? 16 : 0) | (x < 20 ? 32 : 0) | (z > 13 ? 4 : 0) | (z < 18 ? 8 : 0);
+                var quads = mesh.get(x, -31, z, 0, leaves, false, true, 0, 0, 0, LodGrid.Detail.FULL);
+                for (var quad : quads) raster(image, quad, x - 16, z - 16);
+            }
+        }
+        output.getParentFile().mkdirs();
+        ImageIO.write(image, "png", output);
+    }
+
+    private static void raster(BufferedImage image, BakedQuad q, int x, int z) {
+        double scale = 330 * 1.2571725 / 7;
+        double ox = 540 + (x + value(q, 0)) * scale, oy = 330 + (z + value(q, 2)) * scale;
+        double ax = (value(q, 8) - value(q, 0)) * scale, ay = (value(q, 10) - value(q, 2)) * scale;
+        double bx = (value(q, 24) - value(q, 0)) * scale, by = (value(q, 26) - value(q, 2)) * scale;
+        double det = ax * by - ay * bx;
+        if (Math.abs(det) < 1e-7) return;
+        int left = (int) (ox + Math.min(0, ax) + Math.min(0, bx));
+        int top = (int) (oy + Math.min(0, ay) + Math.min(0, by));
+        for (int py = top; py <= top + Math.abs(ay) + Math.abs(by) + 1; py++) {
+            for (int px = left; px <= left + Math.abs(ax) + Math.abs(bx) + 1; px++) {
+                double dx = px + 0.5 - ox, dy = py + 0.5 - oy;
+                double a = (dx * by - dy * bx) / det, b = (dy * ax - dx * ay) / det;
+                if (a < 0 || a > 1 || b < 0 || b > 1) continue;
+                int u = (int) (64 * (value(q, 4) + a * (value(q, 12) - value(q, 4))));
+                int v = (int) (64 * (value(q, 5) + b * (value(q, 29) - value(q, 5))));
+                if (!QuadLayout.transparent(q.sprite(), u, v)) image.setRGB(px, py, 0);
+            }
+        }
+    }
+}

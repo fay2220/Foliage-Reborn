@@ -3,5 +3,6 @@ build/
 run/
 .idea/
 *.iml
+/src.zip
 AGENTS.md
 agent.md

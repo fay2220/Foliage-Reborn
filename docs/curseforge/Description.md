@@ -1,6 +1,8 @@
 Acacia crowns spread wide over the savanna, mangrove leaves hang low over the water, and clusters of pink blossoms line the branches of cherry trees. **Foliage Reborn** gives each tree its own canopy in Minecraft’s pixel-art style.
 
-Supported leaves include **oak, birch, spruce, jungle, acacia, dark oak, mangrove, and cherry**.
+All builds support **oak, birch, spruce, jungle, acacia, dark oak, mangrove and cherry**. Forge and NeoForge also support **azalea and flowering azalea**, mixed branches, rain drips and individual leaf switches.
+
+Foliage Reborn replaces the models of enabled leaves. Other mods or resource packs that replace the same models may conflict. On Forge or NeoForge, open **Mods → Foliage Reborn → Config → Leaf types** to restore the original model for a species.
 
 With shader packs off, watch the leaf tips sway together as gusts move through the canopy. Wind picks up in rain and thunderstorms. When you enable a shader pack, the pack handles leaf movement and shadows.
 
@@ -10,8 +12,8 @@ The mod runs on your client and changes only how leaves look. Collision, leaf de
 
 ### Installation
 
-1. Use Minecraft Java Edition **1.20.1** with **Forge** and **Java 17**. We tested Forge 47.4.20.
+1. Choose the Forge or NeoForge file for **1.20.1** (Java 17) or **1.21.1** (Java 21). Fabric has a separate **1.20.1** build (v1.0.1).
 2. Place the Foliage Reborn `.jar` in your profile’s `mods` folder. Remove any older copy first.
-3. Launch Forge and open your world. The foliage appears automatically.
+3. Launch the matching profile and open your world. The foliage appears automatically.
 
-No shaders or extra mods are required. If you play with shaders, we tested **Bliss 2.1.1** with **Oculus** and **Embeddium**.
+No shaders or extra mods are required. On Forge 1.20.1 we tested **Bliss 2.1.1** with **Oculus** and **Embeddium**.
