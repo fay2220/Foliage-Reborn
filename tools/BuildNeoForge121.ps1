@@ -26,5 +26,5 @@ if ($LASTEXITCODE) { throw 'Source preparation failed' }
 $files = (Get-ChildItem "$stage/java" -Recurse -File -Filter *.java).FullName
 & "$Jdk/bin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp $cp -d "$stage/classes" $files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-& "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-1.0.1.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C src/neoforge/resources .
+& "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-1.2.2.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C src/neoforge/resources .
 if ($LASTEXITCODE) { throw 'JAR creation failed' }

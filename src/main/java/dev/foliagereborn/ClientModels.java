@@ -29,6 +29,19 @@ public final class ClientModels {
     private static final Logger LOG = LoggerFactory.getLogger(FoliageReborn.ID);
 
     private static volatile List<MeshSource> sources = List.of();
+    private static volatile Set<Block> disabled = Set.of();
+
+    private static Set<Block> disabledLeaves() {
+        var result = new HashSet<Block>();
+        for (var species : SPECIES) {
+            if (!FoliageConfig.LEAVES.get(species.style()).get()) result.add(species.block());
+        }
+        return Set.copyOf(result);
+    }
+
+    static boolean enabled(Block block) {
+        return !disabled.contains(block);
+    }
 
     // Chunk workers finish with the old cache while new blocks get the new shape.
     static final class MeshSource {
@@ -41,7 +54,10 @@ public final class ClientModels {
 
     static void updateShape() {
         var shape = FoliageConfig.Shape.read();
-        boolean changed = false;
+        var next = disabledLeaves();
+        boolean changed = !next.equals(disabled);
+        disabled = next;
+        if (changed || !FoliageConfig.RAIN.get()) RainDrips.clear();
         for (var source : sources) {
             var replacement = source.meshes.withShape(shape);
             if (replacement != source.meshes) {
@@ -74,6 +90,11 @@ public final class ClientModels {
         private static ResourceLocation model(String name) {
             return Objects.requireNonNull(ResourceLocation.tryBuild(FoliageReborn.ID, "block/" + name));
         }
+
+        List<ResourceLocation> branches() {
+            String prefix = style.name().toLowerCase(java.util.Locale.ROOT) + "_branch_";
+            return List.of(model(prefix + "80"), model(prefix + "50"), model(prefix + "20"));
+        }
     }
 
     private static final Species[] SPECIES = {
@@ -84,12 +105,14 @@ public final class ClientModels {
             new Species(Blocks.ACACIA_LEAVES, SprigMeshes.Style.ACACIA, "acacia_"),
             new Species(Blocks.DARK_OAK_LEAVES, SprigMeshes.Style.DARK_OAK, "dark_oak_"),
             new Species(Blocks.MANGROVE_LEAVES, SprigMeshes.Style.MANGROVE, "mangrove_"),
-            new Species(Blocks.CHERRY_LEAVES, SprigMeshes.Style.CHERRY, "cherry_")
+            new Species(Blocks.CHERRY_LEAVES, SprigMeshes.Style.CHERRY, "cherry_"),
+            new Species(Blocks.AZALEA_LEAVES, SprigMeshes.Style.AZALEA, "azalea_"),
+            new Species(Blocks.FLOWERING_AZALEA_LEAVES, SprigMeshes.Style.FLOWERING_AZALEA, "flowering_azalea_")
     };
 
     static boolean supports(BlockState state) {
         for (var species : SPECIES) {
-            if (state.is(species.block())) return true;
+            if (state.is(species.block())) return enabled(species.block());
         }
         return false;
     }
@@ -100,11 +123,13 @@ public final class ClientModels {
             event.register(ClientPlatform.model(species.spray()));
             event.register(ClientPlatform.model(species.crown()));
             species.extras().forEach(id -> event.register(ClientPlatform.model(id)));
+            species.branches().forEach(id -> event.register(ClientPlatform.model(id)));
         }
     }
 
     @SubscribeEvent
     public static void wrapLeaves(ModelEvent.ModifyBakingResult event) {
+        disabled = disabledLeaves();
         var models = event.getModels();
         var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
@@ -121,7 +146,13 @@ public final class ClientModels {
                 var extra = sprite(models.get(ClientPlatform.model(id)));
                 if (extra != null && !outer.contains(extra)) outer.add(extra);
             }
-            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, FoliageConfig.Shape.read())));
+            var branches = new ArrayList<TextureAtlasSprite>();
+            for (var id : species.branches()) {
+                var branch = sprite(models.get(ClientPlatform.model(id)));
+                if (branch != null) branches.add(branch);
+            }
+            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, branches, FoliageConfig.Shape.read())));
+            sprays.addAll(branches);
             sprays.addAll(outer);
         }
         // Exclude the crown sprites used at the bark, under snow and on spruce drapes.
@@ -154,7 +185,7 @@ public final class ClientModels {
             var key = BlockModelShaper.stateToModelLocation(state);
             var original = models.get(key);
             if (original != null) {
-                models.put(key, wrapped.computeIfAbsent(original, model -> new LeafModel(model, meshes, overlap)));
+                models.put(key, wrapped.computeIfAbsent(original, model -> new LeafModel(model, block, meshes, overlap)));
                 count++;
             }
         }

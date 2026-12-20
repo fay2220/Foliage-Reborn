@@ -26,9 +26,11 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
     private static final ChunkRenderTypeSet LAYERS = ChunkRenderTypeSet.of(RenderType.cutoutMipped());
     private final ClientModels.MeshSource source;
     private final Set<Block> overlap;
+    private final Block block;
 
-    LeafModel(BakedModel original, ClientModels.MeshSource source, Set<Block> overlap) {
+    LeafModel(BakedModel original, Block block, ClientModels.MeshSource source, Set<Block> overlap) {
         super(original);
+        this.block = block;
         this.source = source;
         this.overlap = overlap;
     }
@@ -36,6 +38,11 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state,
                                   ModelData input) {
+        if (!ClientModels.enabled(block)) return super.getModelData(level, pos, state, input);
+        return input.derive().with(FOLIAGE, geometry(level, pos, state)).build();
+    }
+
+    List<BakedQuad> geometry(BlockAndTintGetter level, BlockPos pos, BlockState state) {
         var cursor = new BlockPos.MutableBlockPos();
         int walls = 0;
         int leafMask = 0;
@@ -45,7 +52,7 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
         for (var face : FACES) {
             var neighbor = level.getBlockState(cursor.setWithOffset(pos, face));
             if (neighbor.is(BlockTags.LEAVES)) leafMask |= 1 << face.ordinal();
-            if (overlap.contains(neighbor.getBlock())) continue;
+            if (overlap.contains(neighbor.getBlock()) && ClientModels.enabled(neighbor.getBlock())) continue;
             if (face == Direction.DOWN) openBelow = neighbor.isAir();
             if (neighbor.is(BlockTags.LOGS)) logs |= 1 << face.ordinal();
             if (face == Direction.UP && neighbor.is(Blocks.SNOW)) {
@@ -70,36 +77,36 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
                 else if (!snowAbove) edges |= bit;
             }
         }
-        var geometry = source.meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
+        return source.meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
                 openBelow, logs, drapes, edges, ClientLod.detail(pos));
-        return input.derive().with(FOLIAGE, geometry).build();
     }
 
     // Vanilla's corner AO extrapolates light past the block bounds on overhanging quads.
     // Use the terrain lightmap with a baked height and leaf density gradient.
     @Override
     public boolean useAmbientOcclusion(BlockState state, RenderType layer) {
-        return false;
+        return !ClientModels.enabled(block) && super.useAmbientOcclusion(state, layer);
     }
 
     @Override
     public boolean useAmbientOcclusion(BlockState state) {
-        return false;
+        return !ClientModels.enabled(block) && super.useAmbientOcclusion(state);
     }
 
     @Override
     public boolean useAmbientOcclusion() {
-        return false;
+        return !ClientModels.enabled(block) && super.useAmbientOcclusion();
     }
 
     @Override
     public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource random, ModelData data) {
-        return LAYERS;
+        return ClientModels.enabled(block) ? LAYERS : super.getRenderTypes(state, random, data);
     }
 
     @Override
     public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random,
                                     ModelData data, RenderType layer) {
+        if (!ClientModels.enabled(block)) return super.getQuads(state, side, random, data, layer);
         if (side != null || (layer != null && layer != RenderType.cutoutMipped())) return List.of();
         var geometry = data.get(FOLIAGE);
         return geometry == null ? source.meshes.preview() : geometry;
@@ -107,6 +114,7 @@ final class LeafModel extends BakedModelWrapper<BakedModel> {
 
     @Override
     public List<BakedQuad> getQuads(BlockState state, Direction side, RandomSource random) {
+        if (!ClientModels.enabled(block)) return super.getQuads(state, side, random);
         return getQuads(state, side, random, ModelData.EMPTY, null);
     }
 }

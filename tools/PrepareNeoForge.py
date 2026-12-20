@@ -42,7 +42,8 @@ def prepare(destination):
                 text = text[:start] + """    @Override
     public net.neoforged.neoforge.common.util.TriState useAmbientOcclusion(
             BlockState state, ModelData data, RenderType layer) {
-        return net.neoforged.neoforge.common.util.TriState.FALSE;
+        return ClientModels.enabled(block) ? net.neoforged.neoforge.common.util.TriState.FALSE
+                : super.useAmbientOcclusion(state, data, layer);
     }
 
 """ + text[end:]

@@ -47,5 +47,5 @@ $files = (Get-ChildItem "$out/java" -Recurse -Filter *.java).FullName
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 & "$Jdk/bin/jar.exe" cfm "$out/named-mod.jar" "$out/MANIFEST.MF" -C "$out/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json -C "$out/resources" .
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
-& "$Jdk/bin/java.exe" -jar $Renamer --input "$out/named-mod.jar" --output "$out/libs/foliage-reborn-neoforge-1.20.1-1.0.1.jar" --names "$out/to-srg.tsrg" --lib "$out/named-0.jar" --lib "$out/named-1.jar" --lib "$out/named-2.jar" *> "$out/release.log"
+& "$Jdk/bin/java.exe" -jar $Renamer --input "$out/named-mod.jar" --output "$out/libs/foliage-reborn-neoforge-1.20.1-1.2.2.jar" --names "$out/to-srg.tsrg" --lib "$out/named-0.jar" --lib "$out/named-1.jar" --lib "$out/named-2.jar" *> "$out/release.log"
 if ($LASTEXITCODE) { throw "Release remap failed. See $out/release.log" }

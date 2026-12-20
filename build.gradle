@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = '1.0.0'
+version = '1.2.2'
 def mc = findProperty('mc') ?: '1.20.1'
 def targets = ['1.20.1': ['47.4.20',17], '1.21.1': ['52.1.0',21]]
 if (!targets.containsKey(mc)) throw new GradleException("Unsupported Minecraft version $mc")

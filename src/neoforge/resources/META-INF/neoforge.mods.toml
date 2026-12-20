@@ -4,10 +4,10 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="foliagereborn"
-version="1.0.1"
+version="1.2.2"
 displayName="Foliage Reborn"
 displayTest="IGNORE_ALL_VERSION"
-description='''Layered foliage for eight tree species with configurable wind, interaction and distance-based detail.'''
+description='''Layered foliage for ten leaf types with individual switches, wind, rain drips, contact effects and distance-based detail.'''
 
 [[mixins]]
 config="foliagereborn.mixins.json"

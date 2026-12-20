@@ -18,6 +18,7 @@ public final class ForgeEvents {
         }
         ClientContacts.tick();
         ClientLod.tick();
+        RainDrips.tick();
     }
 
     @SubscribeEvent

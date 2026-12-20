@@ -1,6 +1,8 @@
 package dev.foliagereborn;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import java.util.EnumMap;
+import java.util.Locale;
 
 /** The Forge file and the in-game sliders share ranges, defaults and units. */
 final class FoliageConfig {
@@ -29,7 +31,17 @@ final class FoliageConfig {
     static final Slider YAW = slider("rotation", "Rotate sprays around the vertical axis in degrees.", 0, -180, 180, 5);
     static final Slider TILT = slider("tilt", "Positive angles lower the outer tips in degrees.", 0, -30, 30, 1);
     static final Slider BRANCHES = slider("cherryBranches", "Percentage of exposed cherry sprays with sparse blossoms.", 65, 0, 100, 5);
-    static { BUILDER.pop(); }
+    static { BUILDER.pop().push("rain"); }
+    static final ForgeConfigSpec.BooleanValue RAIN = BUILDER.comment("Water drops from wet leaf tips during and after rain.")
+            .define("enabled", true);
+    static final EnumMap<SprigMeshes.Style, ForgeConfigSpec.BooleanValue> LEAVES = new EnumMap<>(SprigMeshes.Style.class);
+    static {
+        BUILDER.pop().push("leaves");
+        for (var style : SprigMeshes.Style.values()) {
+            LEAVES.put(style, BUILDER.define(style.name().toLowerCase(Locale.ROOT), true));
+        }
+        BUILDER.pop();
+    }
 
     record Shape(int density, int clustering, int size, int rotation, int tilt, int branches) {
         static Shape read() {

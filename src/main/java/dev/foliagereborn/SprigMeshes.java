@@ -15,7 +15,8 @@ final class SprigMeshes {
         OAK(0), BIRCH(0x9c5b4a2ef1758bd1L), SPRUCE(0x58ab30fd7c2169e3L),
         JUNGLE(0x276ab954913f35e1L), ACACIA(0xa7924186c5d38a2bL),
         DARK_OAK(0xcb21789175a40bd3L), MANGROVE(0x46c985fe1305b8adL),
-        CHERRY(0x82de3bbb4c9e5f71L);
+        CHERRY(0x82de3bbb4c9e5f71L), AZALEA(0x5421a178781db107L),
+        FLOWERING_AZALEA(0xdd8c271d215902b1L);
 
         final long salt;
 
@@ -83,6 +84,9 @@ final class SprigMeshes {
     private final Root root;
     private final Root fringe;
     private final List<TextureAtlasSprite> outer;
+    private final List<TextureAtlasSprite> branches;
+    private static final int BRANCH_START = 8;
+    private static final float BRANCH_CHANCE = 0.20f;
     // Bound the cross product of shape, texture and uncommon wall masks per atlas and species.
     private final ConcurrentMap<Integer, List<BakedQuad>> panels = CacheBuilder.newBuilder()
             .maximumSize(16384).<Integer, List<BakedQuad>>build().asMap();
@@ -91,11 +95,17 @@ final class SprigMeshes {
     private final FoliageConfig.Shape shape;
 
     SprigMeshes withShape(FoliageConfig.Shape updated) {
-        return shape.equals(updated) ? this : new SprigMeshes(style, crown, outer, updated);
+        return shape.equals(updated) ? this : new SprigMeshes(style, crown, outer, branches, updated);
     }
 
     SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer, FoliageConfig.Shape shape) {
+        this(style, crown, outer, List.of(), shape);
+    }
+
+    SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer,
+                List<TextureAtlasSprite> branches, FoliageConfig.Shape shape) {
         this.shape = shape;
+        this.branches = List.copyOf(branches);
         this.style = style;
         this.outer = List.copyOf(outer);
         this.crown = crown;
@@ -132,11 +142,31 @@ final class SprigMeshes {
         int openX = blocked(occupied, Direction.WEST) - blocked(occupied, Direction.EAST);
         int openZ = blocked(occupied, Direction.NORTH) - blocked(occupied, Direction.SOUTH);
         int phase = (int) (sample(position, 24) * 4);
+        // One roll per block. Prefer a regular corner, never replace a log joint or snow support.
+        int branch = -1;
+        int branchType = -1;
+        if (!branches.isEmpty() && sample(position, 121) < BRANCH_CHANCE) {
+            branchType = (int) (sample(position, 123) * branches.size());
+            int first = (int) (sample(position, 122) * CORE);
+            branch = CORE;
+            for (int i = 0; i < CORE; i++) {
+                int slot = (first + i) % CORE;
+                if (slot >= start && (drapes & (1 << (Direction.NORTH.ordinal() + slot))) == 0) {
+                    branch = slot;
+                    break;
+                }
+            }
+        }
         // All levels sample the same slots and variants. Distant ordinary
         // panels use one double-sided plane instead of two folded wings.
         for (int slot = start; slot < DROOP; slot++) {
             int side = Direction.NORTH.ordinal() + slot;
-            if (slot < CORE && (drapes & (1 << side)) != 0) {
+            if (slot == branch) {
+                int profile = slot < CORE ? cornerProfile(position, slot, phase, patch, openX, openZ) : variant(position, slot);
+                int texture = BRANCH_START + branchType;
+                append(result, panel(slot, profile, walls, lighting, detail == LodGrid.Detail.FAR, texture,
+                        slot < CORE ? exposure(position, slot, profile, air, contour) : 0));
+            } else if (slot < CORE && (drapes & (1 << side)) != 0) {
                 append(result, panel(DRAPE_START + slot, variant(position, slot), 0, lighting, false));
             } else if (slot < CORE) {
                 int profile = cornerProfile(position, slot, phase, patch, openX, openZ);
@@ -160,6 +190,9 @@ final class SprigMeshes {
             if (detail == LodGrid.Detail.FULL && contacts == 0) {
                 float skip = 0.10f + 0.10f * patch;
                 if (shape.density() != 100) skip = Math.max(0, 1 - (1 - skip) * shape.density() / 100f);
+                // Thin only optional sprays. Keep the two cores, corner folds and attachment points.
+                if (branchType == 0) skip = 1 - (1 - skip) * 0.50f;
+                if (branchType == 1) skip = 1 - (1 - skip) * 0.75f;
                 if (sample(position, 10) >= skip) {
                     int slot = openBelow && sample(position, 13) < 0.25f + 0.5f * patch ? FRINGE : DROOP;
                     if ((leafMask & ~walls & (1 << Direction.DOWN.ordinal())) != 0) slot = LOWER_SEAM;
@@ -264,7 +297,7 @@ final class SprigMeshes {
         float pick = sample(position, 48 + slot) * 16;
         int texture = pick >= 15 ? outer.size() : (int) (pick * outer.size() / 15);
         if (style == Style.CHERRY && outer.size() == 7) {
-            // Four full sprays and three woody sprays fit in the existing 3-bit texture field.
+            // Keep the original cherry blossom slider separate from the rare branch roll.
             float fraction = sample(position, 88 + slot);
             texture = fraction * 100 < shape.branches() ? 4 + (int) (pick * 3 / 16)
                     : (int) (pick * 4 / 16);
@@ -278,8 +311,8 @@ final class SprigMeshes {
 
     private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat, int texture,
                                   int exposure) {
-        // Exposure (5), flat (1), lighting (6), walls (6), texture (3), slot (5), profile (5).
-        int key = exposure << 26 | (flat ? 1 << 25 : 0) | lighting.key() << 19 | walls << 13
+        // Exposure (5), flat (1), lighting (6), walls (6), texture (4), slot (5), profile (5).
+        int key = exposure << 27 | (flat ? 1 << 26 : 0) | lighting.key() << 20 | walls << 14
                 | texture << 10 | slot << 5 | variant;
         var cached = panels.get(key);
         if (cached != null) return cached;
@@ -364,6 +397,11 @@ final class SprigMeshes {
         if (!core && slot != SNOW && !seam) {
             switch (style) {
                 case OAK -> { }
+                case AZALEA, FLOWERING_AZALEA -> {
+                    radius *= 0.98f;
+                    flipV = false;
+                    tilt = hanging ? 0.54f + 0.44f * band : -0.10f - 0.32f * band;
+                }
                 case BIRCH -> {
                     radius *= 0.97f;
                     if (hanging) flipV = false;
@@ -474,25 +512,52 @@ final class SprigMeshes {
             fold = 0;
         }
         float light = lighting.brightness(seed);
+        if (texture >= BRANCH_START) {
+            return foldedPanel(branches.get(texture - BRANCH_START), center, along, across, size,
+                    walls, fold, lighting, light, sample(seed, 9) < 0.5f, false);
+        }
         int index = texture % outer.size();
         boolean original = core || slot == SNOW || outer.size() == 1;
         boolean dense = original ? slot == SNOW || sample(seed, 7) < (core ? 0.8f : 0.35f)
                 : texture == outer.size();
         var blade = dense ? crown : outer.get(original ? 0 : index);
-        if (style == Style.CHERRY && slot != SNOW && !flat) {
-            var second = original ? blade : outer.get((index + 1) % outer.size());
-            if (!original && outer.size() == 7) {
-                int start = index >= 4 ? 4 : 0;
-                int count = start == 4 ? 3 : 4;
-                second = outer.get(start + (index - start + 1 + (int) (sample(seed, 62) * (count - 1))) % count);
-                flipV = false;
+        boolean cherry = style == Style.CHERRY && slot != SNOW;
+        if (cherry && !original && outer.size() == 7) flipV = false;
+        if (!flat && (slot < CORE || cherry)) {
+            var second = blade;
+            if (cherry && !original) {
+                second = outer.get((index + 1) % outer.size());
+                if (outer.size() == 7) {
+                    int start = index >= 4 ? 4 : 0;
+                    int count = start == 4 ? 3 : 4;
+                    second = outer.get(start + (index - start + 1 + (int) (sample(seed, 62) * (count - 1))) % count);
+                }
+            }
+            if (slot < CORE) {
+                return cornerSprig(blade, second, center, along, across, size, walls, lighting, light, flipV);
             }
             return blossoms(seed, center, along, across, size, walls, lighting, light,
                     original ? crown : blade, second, flipV);
         }
-        if (style == Style.CHERRY && !original && outer.size() == 7) flipV = false;
         return foldedPanel(blade, center, along, across, size,
                 walls, fold, lighting, light, sample(seed, 9) < 0.5f, flipV);
+    }
+
+    // A fixed pair of square cards, transformed by the existing placement.
+    private List<BakedQuad> cornerSprig(TextureAtlasSprite first, TextureAtlasSprite second,
+                                        Vector3f center, Vector3f along, Vector3f across,
+                                        float radius, int walls, Lighting lighting, float light, boolean flipV) {
+        var result = new ArrayList<BakedQuad>(4);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            var offset = new Vector3f(center).fma(sign * radius * 0.34f, across)
+                    .fma(sign * radius * 0.18f, along);
+            var axis = new Vector3f(across).rotateY(sign * 0.52f);
+            var stem = new Vector3f(along).rotateY(sign * 0.52f)
+                    .rotateAxis(sign * 0.37f, axis.x, axis.y, axis.z);
+            append(result, foldedPanel(sign < 0 ? first : second, offset, stem, axis, radius * 0.73f, walls,
+                    0, lighting, light, sign < 0, flipV));
+        }
+        return List.copyOf(result);
     }
 
     // Spend the same two double-sided faces on offset clusters. Each has a
@@ -703,8 +768,10 @@ final class SprigMeshes {
             data[uv + 1] = Float.floatToRawIntBits(sprite.getV0() + (sprite.getV1() - sprite.getV0()) * v);
             data[offset + QuadLayout.NORMAL] = pack(shading.x) | pack(shading.y) << 8 | pack(shading.z) << 16;
         }
-        // Cherry petals carry their own color. The other species use block tint.
-        return QuadLayout.create(data, style == Style.CHERRY ? -1 : 0, Direction.getNearest(normal.x, normal.y, normal.z),
+        // Preserve authored bark and flower colors. The ordinary green sprays retain biome tint.
+        boolean colored = style == Style.CHERRY || style == Style.AZALEA || style == Style.FLOWERING_AZALEA
+                || branches.contains(sprite);
+        return QuadLayout.create(data, colored ? -1 : 0, Direction.getNearest(normal.x, normal.y, normal.z),
                 sprite, FACE_NORMALS);
     }
 

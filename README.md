@@ -1,8 +1,8 @@
 # Foliage Reborn
 
-**v1.0.0 Â· Minecraft Java Edition 1.20.1 and 1.21.1 Â· Forge and Fabric Â· Client-side**
+**v1.2.2 Â· Minecraft Java Edition 1.20.1 and 1.21.1 Â· Forge and NeoForge (Fabric 1.0.1 available separately) Â· Client-side**
 
-Foliage Reborn gives eight kinds of trees fuller, layered leaves in Minecraftâ€™s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
+Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraftâ€™s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
 ![Mixed forest in Foliage Reborn 0.9.0 with Bliss shaders](docs/images/forest-0.9.0.png)
 
@@ -15,22 +15,32 @@ Choose the JAR matching your Minecraft profile. Use only one loader and one matc
 | Minecraft | Loader | Java | JAR |
 | --- | --- | --- | --- |
 | 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.0.1.jar` |
-| 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.0.0.jar` |
-| 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.0.0.jar` |
-| 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.0.1.jar` |
-| 1.21.1 | NeoForge 21.1.247 | 21 | `foliage-reborn-neoforge-1.21.1-1.0.1.jar` |
+| 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.2.2.jar` |
+| 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.2.2.jar` |
+| 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.2.2.jar` |
+| 1.21.1 | NeoForge 21.1.247 | 21 | `foliage-reborn-neoforge-1.21.1-1.2.2.jar` |
 
 Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profileâ€™s `mods` folder. Launch the matching profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
 
 ## Try it in your world
 
-Try placing **oak, birch, spruce, jungle, acacia, dark oak, mangrove, and cherry** leaves side by side in Creative mode. Cherry mixes eight textures, including three branches with exposed bark and scattered blossoms. Oak uses six textures and the remaining species use five each. Nearby trees show more detail than distant ones. Azalea and flowering azalea keep their usual appearance.
+Try **oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea** in Creative mode. Forge and NeoForge 1.2.0 add the two azaleas. Fabric 1.0.1 still supports the first eight types.
+
+Each leaf block has a 20% chance of getting a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
 
 The mod changes only what you see. Leaf blocks behave and drop items as usual. No extra mods or resource packs are required.
 
+## After the rain
+
+On Forge and NeoForge, watch the underside of a tree during rain. Translucent drops gather at leaf tips and fall, gradually tapering off for about ten seconds after rain stops. A roof above the leaves keeps them dry. The effect runs automatically within ten blocks of the camera and limits visible leaf drops to 40 at a time. Shader packs can change how the drops catch the light.
+
+## Choose your leaf types
+
+Open **Mods → Foliage Reborn → Config** on Forge or NeoForge. In **Leaf types**, turn off any species to restore its original game or resource pack model. In **Motion**, turn **Rain drips** off to stop the water effect without changing wind or weather settings. Choose **Done** to save and refresh the world, **Cancel** to discard edits, or **Defaults** to reset all pages.
+
 ## Shape your trees
 
-On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods â†’ Foliage Reborn â†’ Config**. Select **Canopy settings**. The first five controls affect all eight species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
+On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods â†’ Foliage Reborn â†’ Config**. Select **Canopy**. The first five controls affect all enabled species. **Cherry branches** affects only cherry trees. Choose **Done** to rebuild the foliage. Large worlds may pause briefly.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -39,7 +49,7 @@ On Fabric, press **F8** in a world. On Forge and NeoForge, open **Mods â†’ 
 | Spray size | 100% | Scales outer sprays uniformly. |
 | Rotation | 0Â° | Turns the sprays around the vertical axis. |
 | Tilt | 0Â° | Positive angles lower the tips. Negative angles raise them. |
-| Cherry branches | 65% | Sets the share of outer cherry sprays with visible wood. Lower it for more flowers. |
+| Cherry branches | 65% | Adjusts the original sparse blossom sprays. The 20% branch chance is independent. |
 
 ![Cherry canopy in Forge 1.20.1 with Bliss](docs/images/cherry-1.0.0.png)
 
@@ -55,7 +65,7 @@ On Fabric, press **F8**. On Forge and NeoForge, open **Mods â†’ Foliage Reb
 
 Fabric saves settings in `config/foliagereborn.properties`. Close the game before editing this file. Fabric API is optional. Fabric 1.0.1 also supports the Sodium 0.5.8 chunk renderer. Tested with Sodium 0.5.8, Indium 1.0.30, Fabric API 0.92.2, Iris 1.7.0 and Distant Horizons 2.1.0-a, without an active shader pack. Distant Horizons distant terrain uses its own representation. Active Iris shader packs have not been verified.
 
-You can also close the game and edit `config/foliagereborn-client.toml` in your Forge or NeoForge profile after the first launch. The file lists each setting and its range under `[interaction]`, `[wind]` and `[canopy]`.
+You can also close the game and edit `config/foliagereborn-client.toml` in your Forge or NeoForge profile after the first launch. The file lists each setting and its range under `[interaction]`, `[wind]`, `[canopy]`, `[rain]` and `[leaves]`.
 
 ## Wind and weather
 
