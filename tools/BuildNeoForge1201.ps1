@@ -52,3 +52,7 @@ if ($LASTEXITCODE) { throw 'Compilation failed' }
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
 & "$Jdk/bin/java.exe" -jar $Renamer --input "$out/named-mod.jar" --output "$out/libs/foliage-reborn-neoforge-1.20.1-$release.jar" --names "$out/to-srg.tsrg" --lib "$out/named-0.jar" --lib "$out/named-1.jar" --lib "$out/named-2.jar" *> "$out/release.log"
 if ($LASTEXITCODE) { throw "Release remap failed. See $out/release.log" }
+
+$distribution = "build/distributions/1.20.1/neoforge"
+New-Item -ItemType Directory -Force $distribution | Out-Null
+Copy-Item "$out/libs/foliage-reborn-neoforge-1.20.1-$release.jar" -Destination $distribution

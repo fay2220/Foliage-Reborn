@@ -32,3 +32,7 @@ foreach ($item in 'META-INF/mods.toml','pack.mcmeta') {
 "MixinConfigs: foliagereborn.mixins.json" | Set-Content "$stage/MANIFEST.MF" -Encoding ascii
 & "$Jdk/bin/jar.exe" cfm "$out/libs/foliage-reborn-forge-1.21.1-$release.jar" "$stage/MANIFEST.MF" -C "$stage/classes" .
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
+
+$distribution = "build/distributions/1.21.1/forge"
+New-Item -ItemType Directory -Force $distribution | Out-Null
+Copy-Item "$out/libs/foliage-reborn-forge-1.21.1-$release.jar" -Destination $distribution

@@ -13,5 +13,6 @@ abstract class TickMixin {
         WindShader.checkBinding();
         ClientContacts.tick();
         ClientLod.tick();
+        RainDrips.tick();
     }
 }

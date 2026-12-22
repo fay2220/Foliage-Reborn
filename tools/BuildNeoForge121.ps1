@@ -33,3 +33,7 @@ $metadata = "$stage/classes/META-INF/neoforge.mods.toml"
 [IO.File]::WriteAllText((Resolve-Path $metadata).Path, (Get-Content $metadata -Raw).Replace('${release}', $release))
 & "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-$release.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
+
+$distribution = "build/distributions/1.21.1/neoforge"
+New-Item -ItemType Directory -Force $distribution | Out-Null
+Copy-Item "$out/libs/foliage-reborn-neoforge-1.21.1-$release.jar" -Destination $distribution

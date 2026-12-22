@@ -16,8 +16,8 @@ public record LeafModel(BakedModel original, List<BakedQuad> quads) implements B
 
     public static LeafModel create(BlockAndTintGetter level, BlockPos pos, BlockState state, BakedModel original) {
         var entry = ClientModels.sources.get(state.getBlock());
-        if (entry == null) return null;
-        var geometry = LeafGeometry.build(level, pos, state, entry.source().meshes, entry.overlap(), block -> true);
+        if (entry == null || !ClientModels.enabled(state.getBlock())) return null;
+        var geometry = LeafGeometry.build(level, pos, state, entry.source().meshes, entry.overlap(), ClientModels::enabled);
         return new LeafModel(original, geometry);
     }
 

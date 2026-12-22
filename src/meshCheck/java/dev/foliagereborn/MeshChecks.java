@@ -10,6 +10,7 @@ import java.util.Locale;
 import javax.imageio.ImageIO;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Direction;
 import static net.minecraft.client.renderer.texture.TextureAtlasSprite.load;
 
 public final class MeshChecks {
@@ -35,7 +36,7 @@ public final class MeshChecks {
         int leaves = (i >> 4) & 63 & ~walls;
         boolean snow = (walls & 2) == 0 && (leaves & 2) == 0 && (i & 128) != 0;
         return mesh.get(i % 31 - 16, i % 17 - 64, i / 31 - 16, walls, leaves, snow,
-                ((walls | leaves) & 1) == 0, logs, 0, 0, detail);
+                ((walls | leaves) & 1) == 0, logs, 0, 0, logs & 60, 0, null, detail);
     }
 
     private static float value(BakedQuad q, int index) {
@@ -67,16 +68,84 @@ public final class MeshChecks {
         }
     }
 
+    // A trunk or branch can continue in either direction along the shared
+    // face. Keep the leaf mask constant so the cache must distinguish joins.
+    private static void barkChecks(SprigMeshes mesh, SprigMeshes reverse) {
+        int[] coordinates = {1, 2, 0}; // Direction pairs DOWN/UP, NORTH/SOUTH, WEST/EAST
+        for (var detail : LodGrid.Detail.values()) {
+            for (int face = 0; face < 6; face++) {
+                int log = 1 << face;
+                for (int axis = 0; axis < 3; axis++) {
+                    if (axis == face / 2) continue;
+                    int leaves = 3 << (2 * axis);
+                    for (int i = 0; i < 16; i++) {
+                        int side = 2 * (3 - face / 2 - axis) + (i & 1);
+                        var corner = Direction.values()[side];
+                        var linked = mesh.get(i, -49, 15, log, leaves, false, false, log, 0, 0, log, leaves, corner, detail);
+                        // A linear strip stays outside the log if all four corners
+                        // clear the same diagonal separating plane.
+                        var strip = linked.get(linked.size() - 4);
+                        for (int k = 0; k < 32; k += 8) {
+                            float normal = value(strip, k + coordinates[face / 2]);
+                            float tangent = value(strip, k + coordinates[side / 2]);
+                            float along = value(strip, k + coordinates[axis]);
+                            if (face % 2 != 0) normal = 1 - normal;
+                            if (side % 2 == 0) tangent = 1 - tangent;
+                            if (!(Math.abs(normal + tangent - 1.14f) < 0.0001f && (along == 0 || along == 1)
+                                    && normal >= -0.251f && tangent <= 1.431f))
+                                throw new AssertionError("corner intersects log or adjacent wall");
+                        }
+                        var samples = new ArrayList<List<BakedQuad>>();
+                        for (int mask = 0; mask < 4; mask++) {
+                            int joins = mask << (2 * axis);
+                            var quads = mesh.get(i, -49, 15, log, leaves, false, false, log, 0, 0, log, joins, null, detail);
+                            samples.add(quads);
+                            if (linked.size() != quads.size()) throw new AssertionError("extra corner quads");
+                            // The final eight quads contain backing, blade and two rim pairs.
+                            var backing = quads.get(quads.size() - 8);
+                            var blade = quads.get(quads.size() - 6);
+                            for (int k = 0; k < 32; k += 8) {
+                                float depth = value(backing, k + coordinates[face / 2]);
+                                if (face % 2 != 0) depth = 1 - depth;
+                                if (!(depth > 0.001f && depth < 0.0625f)) throw new AssertionError("bark clearance");
+                            }
+                            int offset = coordinates[axis];
+                            float a = value(blade, offset), b = value(blade, offset + 8);
+                            if ((mask & 1) != 0 && Math.min(a, b) >= 0) throw new AssertionError("missing low join");
+                            if ((mask & 2) != 0 && Math.max(a, b) <= 1) throw new AssertionError("missing high join");
+                            for (var quad : List.of(backing, blade)) {
+                                for (int k = 0; k < 32; k += 8) {
+                                    for (int f = 0; f < 6; f++) {
+                                        float pos = value(quad, k + coordinates[f / 2]);
+                                        float limit = f == face ? 0.0051f : quad == blade && (joins & (1 << f)) != 0
+                                                ? 0.116f : 0.0001f;
+                                        if ((f % 2 == 0 ? -pos : pos - 1) > limit) throw new AssertionError("unsafe join");
+                                    }
+                                }
+                            }
+                        }
+                        for (int mask = 3; mask >= 0; mask--) {
+                            var again = reverse.get(i, -49, 15, log, leaves, false, false, log, 0, 0, log,
+                                    mask << (2 * axis), null, detail);
+                            check(samples.get(mask), again, 64);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         WindChecks.run();
         for (var style : SprigMeshes.Style.values()) {
             var forward = meshes(style);
             var reverse = meshes(style);
+            barkChecks(forward, reverse);
             var details = LodGrid.Detail.values();
             var samples = new ArrayList<List<BakedQuad>>();
             for (var detail : details) {
                 for (int i = 0; i < 1024; i++) samples.add(sample(forward, i, detail));
-                var enclosed = forward.get(0, 0, 0, 0, 63, false, false, 0, 0, 0, detail);
+                var enclosed = forward.get(0, 0, 0, 0, 63, false, false, 0, 0, 0, 0, 0, null, detail);
                 if (enclosed.size() != (detail == LodGrid.Detail.FAR ? 4 : 8)) throw new AssertionError(style);
             }
             // Include distance changes in the reversed traversal to catch flat/full key collisions.
@@ -98,7 +167,7 @@ public final class MeshChecks {
         for (int z = 13; z <= 18; z++) {
             for (int x = 11; x <= 20; x++) {
                 int leaves = (x > 11 ? 16 : 0) | (x < 20 ? 32 : 0) | (z > 13 ? 4 : 0) | (z < 18 ? 8 : 0);
-                var quads = mesh.get(x, -31, z, 0, leaves, false, true, 0, 0, 0, LodGrid.Detail.FULL);
+                var quads = mesh.get(x, -31, z, 0, leaves, false, true, 0, 0, 0, 0, 0, null, LodGrid.Detail.FULL);
                 for (var quad : quads) raster(image, quad, x - 16, z - 16);
             }
         }

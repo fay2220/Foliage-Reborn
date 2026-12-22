@@ -91,3 +91,10 @@ tasks.register('checkPanel', JavaExec) {
     args '--multi', '--check-mesh', panel.get().asFile
 }
 check.dependsOn checkPanel
+
+tasks.register('stageDistribution', Copy) {
+    dependsOn 'reobfJar'
+    from jar.archiveFile
+    into file("build/distributions/$mc/forge")
+}
+build.finalizedBy stageDistribution

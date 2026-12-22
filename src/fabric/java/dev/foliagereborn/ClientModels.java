@@ -30,9 +30,21 @@ public final class ClientModels {
         }
     }
 
+    private static volatile Set<Block> disabled = Set.of();
+    static boolean enabled(Block block) { return !disabled.contains(block); }
+    private static Set<Block> disabledTypes() {
+        var off = new HashSet<Block>();
+        for (var species : LeafSpecies.vanilla(true))
+            if (!FoliageConfig.LEAVES.get(species.style()).get()) off.add(species.block());
+        return Set.copyOf(off);
+    }
+
     static void updateShape() {
         var shape = FoliageConfig.Shape.read();
-        boolean changed = false;
+        var next = disabledTypes();
+        boolean changed = !disabled.equals(next);
+        disabled = next;
+        if (changed || !FoliageConfig.RAIN.get()) RainDrips.clear();
         for (var entry : sources.values()) {
             var source = entry.source();
             var replacement = source.meshes.withShape(shape);
@@ -46,7 +58,7 @@ public final class ClientModels {
     }
 
     public static boolean supports(BlockState state) {
-        return sources.containsKey(state.getBlock());
+        return enabled(state.getBlock()) && sources.containsKey(state.getBlock());
     }
 
     public static void reload() {
@@ -54,7 +66,8 @@ public final class ClientModels {
                 net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
         var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
-        for (var species : LeafSpecies.vanilla(false)) {
+        disabled = disabledTypes();
+        for (var species : LeafSpecies.vanilla(true)) {
             var spray = sprite(atlas.apply(species.spray()));
             var crown = sprite(atlas.apply(species.crown()));
             if (spray == null || crown == null) {
@@ -67,7 +80,13 @@ public final class ClientModels {
                 var extra = sprite(atlas.apply(id));
                 if (extra != null && !outer.contains(extra)) outer.add(extra);
             }
-            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, FoliageConfig.Shape.read())));
+            var branches = new ArrayList<TextureAtlasSprite>();
+            for (var id : species.branches()) {
+                var branch = sprite(atlas.apply(id));
+                if (branch != null) branches.add(branch);
+            }
+            sprays.addAll(branches);
+            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, branches, FoliageConfig.Shape.read())));
             sprays.addAll(outer);
         }
         // Exclude the crown sprites used at the bark, under snow and on spruce drapes.

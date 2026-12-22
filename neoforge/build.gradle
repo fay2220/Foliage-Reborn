@@ -37,3 +37,9 @@ neoForge {
     mods { foliagereborn { sourceSet sourceSets.main } }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+tasks.register('stageDistribution', Copy) {
+    from jar.archiveFile
+    into file('../build/distributions/1.21.1/neoforge')
+}
+build.finalizedBy stageDistribution

@@ -1,6 +1,6 @@
 # Foliage Reborn
 
-**v1.2.2 · Minecraft Java Edition 1.20.1 and 1.21.1 · Forge and NeoForge (Fabric 1.0.1 available separately) · Client-side**
+**v1.2.2 · Minecraft Java Edition 1.20.1 and 1.21.1 · Fabric, Forge and NeoForge · Client-side**
 
 Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
@@ -14,7 +14,8 @@ Choose the JAR matching your Minecraft profile. Use only one loader and one matc
 
 | Minecraft | Loader | Java | JAR |
 | --- | --- | --- | --- |
-| 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.0.1.jar` |
+| 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.2.2.jar` |
+| 1.21.1 | Fabric Loader 0.19.5 + Fabric API | 21 | `foliage-reborn-fabric-1.21.1-1.2.2.jar` |
 | 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.2.2.jar` |
 | 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.2.2.jar` |
 | 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.2.2.jar` |
@@ -24,19 +25,19 @@ Close Minecraft, remove any previous Foliage Reborn JAR and place the matching f
 
 ## Try it in your world
 
-Try **oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea** in Creative mode. Forge and NeoForge 1.2.0 add the two azaleas. Fabric 1.0.1 still supports the first eight types.
+Try **oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and flowering azalea** in Creative mode.
 
-On Forge and NeoForge, each leaf block has a 20% chance of getting a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
+Each leaf block has a 20% chance of getting a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
 
 The mod changes only what you see. Leaf blocks behave and drop items as usual. No extra mods or resource packs are required.
 
-Fabric 1.0.1 has eight leaf types, distance detail, wind, contact and canopy settings. It keeps vanilla rain particles and has no per-type switches or mixed branch rolls.
+On Fabric, press **F8** in a world to configure rain drips, motion, canopy shape and individual leaf types. For 1.21.1 install **Fabric API** alongside the mod. The 1.21.1 Fabric build targets the stock renderer. The Sodium adapter is for 1.20.1 and Sodium 0.5.8.
 
 Foliage Reborn supplies the geometry of enabled leaves. Another mod or pack that replaces those same models can change the result. On Forge and NeoForge, turn off the affected type to use its original model.
 
 ## After the rain
 
-On Forge and NeoForge, watch the underside of a tree during rain. Translucent drops gather at leaf tips and fall, gradually tapering off for about ten seconds after rain stops. A roof above the leaves keeps them dry. The effect runs automatically within ten blocks of the camera and limits visible leaf drops to 40 at a time. Shader packs can change how the drops catch the light.
+Watch the underside of a tree during rain. Translucent drops gather at leaf tips and fall, gradually tapering off for about ten seconds after rain stops. A roof above the leaves keeps them dry. The effect runs automatically within ten blocks of the camera and limits visible leaf drops to 40 at a time. Shader packs can change how the drops catch the light.
 
 ## Choose your leaf types
 
@@ -67,7 +68,7 @@ On Fabric, press **F8**. On Forge and NeoForge, open **Mods → Foliage Reborn �
 - **Recovery** sets how long the movement lasts in ticks, with 20 ticks per second. **Tracking** limits how far from the camera the mod looks for movement.
 - Choose **Done** to apply and save. **Cancel** discards edits. To restore the original settings, choose **Defaults** and then **Done**.
 
-Fabric saves settings in `config/foliagereborn.properties`. Close the game before editing this file. Fabric API is optional. Fabric 1.0.1 also supports the Sodium 0.5.8 chunk renderer. Tested with Sodium 0.5.8, Indium 1.0.30, Fabric API 0.92.2, Iris 1.7.0 and Distant Horizons 2.1.0-a, without an active shader pack. Distant Horizons distant terrain uses its own representation. Active Iris shader packs have not been verified.
+Fabric saves settings in `config/foliagereborn.properties`. Close the game before editing this file. On 1.20.1 Fabric API is optional. Fabric 1.0.1 also supports the Sodium 0.5.8 chunk renderer. Tested with Sodium 0.5.8, Indium 1.0.30, Fabric API 0.92.2, Iris 1.7.0 and Distant Horizons 2.1.0-a, without an active shader pack. Distant Horizons distant terrain uses its own representation. Active Iris shader packs have not been verified.
 
 You can also close the game and edit `config/foliagereborn-client.toml` in your Forge or NeoForge profile after the first launch. The file lists each setting and its range under `[interaction]`, `[wind]`, `[canopy]`, `[rain]` and `[leaves]`.
 

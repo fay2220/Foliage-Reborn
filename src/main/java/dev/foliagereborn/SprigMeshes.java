@@ -83,6 +83,7 @@ final class SprigMeshes {
 
     private final Root root;
     private final Root fringe;
+    private final Root backingUV;
     private final List<TextureAtlasSprite> outer;
     private final List<TextureAtlasSprite> branches;
     private static final int BRANCH_START = 8;
@@ -111,7 +112,8 @@ final class SprigMeshes {
         this.crown = crown;
         root = findRoot(crown);
         fringe = root.withFringe();
-        preview = get(0, 0, 0, 0, 0, false, true, 0, 0, 0, LodGrid.Detail.FULL);
+        backingUV = findBacking(crown);
+        preview = get(0, 0, 0, 0, 0, false, true, 0, 0, 0, 0, 0, null, LodGrid.Detail.FULL);
     }
 
     List<BakedQuad> preview() {
@@ -119,7 +121,8 @@ final class SprigMeshes {
     }
 
     List<BakedQuad> get(int x, int y, int z, int walls, int leafMask, boolean snowAbove,
-                        boolean openBelow, int logs, int drapes, int edges, LodGrid.Detail detail) {
+                        boolean openBelow, int logs, int drapes, int edges, int bark, int joins,
+                        Direction corner, LodGrid.Detail detail) {
         long position = positionKey(x, y, z) ^ style.salt;
         int snowVariant = variant(position, SNOW);
         if (snowAbove && snowVariant < 6) walls |= UP;
@@ -180,11 +183,19 @@ final class SprigMeshes {
             for (int bits = logs; bits != 0; bits &= bits - 1) {
                 int face = Integer.numberOfTrailingZeros(bits);
                 int profile = variant(position, LOG_START + face);
-                append(result, panel(LOG_START + face, profile, 0, lighting, false));
+                // LOG slots reuse the six wall bits. The face bit selects bark
+                // instead of end grain, perpendicular bits mark safe joins.
+                int contact = (bark & (1 << face)) == 0 ? 0 : (1 << face) | joins;
+                // Adjacent overlapping roots must never be coplanar, even if
+                // the hash selects identical profiles on both sides.
+                int rootProfile = joins == 0 ? profile : (profile & ~2) | (((x ^ y ^ z) & 1) << 1);
+                append(result, panel(LOG_START + face, rootProfile, contact, lighting, false));
                 // Snow and additional contacts have priority over the rim.
                 if (contacts == 1 && !snowAbove) {
-                    // Rim slots reuse the wall bits for the four possible open edges.
-                    append(result, panel(RIM_START + face, profile, edges, lighting, false));
+                    // Rim slots use wall bits for air edges and texture bits for
+                    // an optional covered corner (0 = none, 1..6 = direction).
+                    append(result, panel(RIM_START + face, profile, edges, lighting, false,
+                            corner == null ? 0 : corner.ordinal() + 1, 0));
                 }
             }
             if (detail == LodGrid.Detail.FULL && contacts == 0) {
@@ -329,9 +340,11 @@ final class SprigMeshes {
                                  int texture, int exposure) {
         boolean seam = slot == LOWER_SEAM || slot == UPPER_SEAM;
         if (!seam && slot >= LOG_START) {
-            if (slot >= RIM_START) return anchor(seed, FACES[slot - RIM_START], lighting, true, walls);
+            if (slot >= RIM_START) return anchor(seed, FACES[slot - RIM_START], lighting, true, walls,
+                    texture == 0 ? null : FACES[texture - 1]);
             if (slot >= DRAPE_START) return drape(seed, FACES[Direction.NORTH.ordinal() + slot - DRAPE_START], lighting);
-            return anchor(seed, FACES[slot - LOG_START], lighting, false, 0);
+            if (walls != 0) return barkContact(seed, FACES[slot - LOG_START], lighting, walls & ~(1 << (slot - LOG_START)));
+            return anchor(seed, FACES[slot - LOG_START], lighting, false, 0, null);
         }
         float scale = 0.8f + 0.5f * sample(seed, 0);
         float yaw = 6.283185f * sample(seed, 1);
@@ -625,9 +638,88 @@ final class SprigMeshes {
         return root;
     }
 
+    // Score a fixed grid once per atlas. Prefer a dense crop with opaque
+    // borders along the trunk. Even the centre of birch has large cutouts.
+    private static Root findBacking(TextureAtlasSprite sprite) {
+        var pixels = sprite.contents();
+        int[][] alpha = new int[32][32];
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                int sx = (2 * x + 1) * pixels.width() / 64;
+                int sy = (2 * y + 1) * pixels.height() / 64;
+                alpha[y][x] = QuadLayout.transparent(pixels, sx, sy) ? 0 : 1;
+            }
+        }
+        int best = 0;
+        Root crop = new Root(4, 12, 12, 4);
+        for (int y = 2; y <= 16; y++) {
+            for (int x = 2; x <= 16; x++) {
+                int score = 0;
+                for (int row = y; row < y + 14; row++) {
+                    for (int col = x; col < x + 14; col++) score += alpha[row][col];
+                    score += 3 * (alpha[row][x] + alpha[row][x + 13]);
+                }
+                if (score > best) {
+                    best = score;
+                    crop = new Root(x / 2f, x / 2f + 7, y / 2f + 7, y / 2f);
+                }
+            }
+        }
+        return crop;
+    }
+
+    // Spend the same four quads as a root pair. The stationary crown covers
+    // the bark through alpha gaps, while a tilted blade crosses the middle.
+    private List<BakedQuad> barkContact(long seed, Direction log, Lighting lighting, int joins) {
+        var outward = new Vector3f(-log.getStepX(), -log.getStepY(), -log.getStepZ());
+        var along = log.getStepY() == 0 ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
+        if (joins != 0) {
+            var axis = FACES[Integer.numberOfTrailingZeros(joins)];
+            along.set(Math.abs(axis.getStepX()), Math.abs(axis.getStepY()), Math.abs(axis.getStepZ()));
+        } else if ((seed & 1) != 0) {
+            along.cross(outward);
+        }
+        var across = new Vector3f(along).cross(outward);
+        if ((seed & 2) != 0) across.negate();
+        int positive = Direction.getNearest(along.x, along.y, along.z).ordinal();
+        int negative = Direction.getNearest(-along.x, -along.y, -along.z).ordinal();
+        boolean lo = (joins & (1 << negative)) != 0;
+        boolean hi = (joins & (1 << positive)) != 0;
+        var face = new Vector3f(0.5f).fma(-0.5f, outward);
+        var result = new ArrayList<BakedQuad>(4);
+        float light = lighting.brightness(seed);
+
+        // Meet exactly at joins without overlapping coplanar backings.
+        float low = lo ? 0.5f : 0.498f, high = hi ? 0.5f : 0.498f;
+        var backing = new Vector3f(face).fma(0.004f, outward).fma(-low, along);
+        contactPair(result, backing, across, 0.499f, 0.499f, new Vector3f(along).mul(low + high),
+                backingUV, light * 0.72f, lighting);
+
+        // Only the tilted blade overlaps. Vary its root, depth and span
+        // independently so adjacent log blocks do not trace the same line.
+        float left = lo ? 0.58f + jitter(seed, 22, 0.035f) : 0.49f;
+        float right = hi ? 0.58f + jitter(seed, 23, 0.035f) : 0.49f;
+        var start = new Vector3f(face).fma(-0.005f, outward).fma(0.46f + jitter(seed, 24, 0.025f), across);
+        float length = Math.min(1.04f, (left + right) * Math.abs(root.tip - root.base) / (root.u1 - root.u0));
+        float sweep = Math.min(length * 0.90f, 0.89f + jitter(seed, 25, 0.032f));
+        var step = new Vector3f(outward).mul((float) Math.sqrt(length * length - sweep * sweep)).fma(-sweep, across);
+        contactPair(result, start, along, left, right, step, root, light, lighting);
+        return List.copyOf(result);
+    }
+
+    private void contactPair(List<BakedQuad> result, Vector3f start, Vector3f along, float left, float right,
+                             Vector3f step, Root uv, float light, Lighting lighting) {
+        var a = new Vector3f(start).fma(-left, along);
+        var b = new Vector3f(start).fma(right, along);
+        var c = new Vector3f(b).add(step);
+        var d = new Vector3f(a).add(step);
+        result.add(quad(crown, a, b, c, d, uv.u0, uv.u1, uv.base, uv.tip, light, lighting));
+        result.add(quad(crown, b, a, d, c, uv.u1, uv.u0, uv.base, uv.tip, light, lighting));
+    }
+
     // Two roots follow adjacent edges and lean across the face. The low
     // two variant bits choose the same quarter turn for both pairs.
-    private List<BakedQuad> anchor(long seed, Direction log, Lighting lighting, boolean rim, int edges) {
+    private List<BakedQuad> anchor(long seed, Direction log, Lighting lighting, boolean rim, int edges, Direction corner) {
         var outward = new Vector3f(-log.getStepX(), -log.getStepY(), -log.getStepZ());
         var edge = log.getStepY() == 0 ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
         if ((seed & 1) != 0) edge.cross(outward);
@@ -640,6 +732,18 @@ final class SprigMeshes {
         var face = new Vector3f(0.5f).fma(-0.505f, outward);
         var result = new ArrayList<BakedQuad>(4);
         for (int side = 0; side < 2; side++) {
+            if (side == 0 && corner != null) {
+                // Meet the next strip at exactly the same depth to avoid
+                // horizontal cracks. Cross 0.14 blocks outside the corner.
+                var tangent = new Vector3f(corner.getStepX(), corner.getStepY(), corner.getStepZ());
+                var along = new Vector3f(outward).cross(tangent);
+                if (sample(seed, 18) < 0.5f) along.negate();
+                var start = new Vector3f(face).fma(0.395f, outward).fma(0.25f, tangent);
+                var step = new Vector3f(tangent).sub(outward).mul(0.64f);
+                contactPair(result, start, along, 0.5f, 0.5f, step, backingUV, light * 0.85f, lighting);
+                edge.cross(outward);
+                continue;
+            }
             if (edges != 0) {
                 int choices = edges;
                 int skip = (int) (sample(seed, 12 + side) * Integer.bitCount(edges));

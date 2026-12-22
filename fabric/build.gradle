@@ -6,17 +6,23 @@ group = 'dev.foliagereborn'
 def releases = new Properties()
 file('../gradle.properties').withInputStream { releases.load(it) }
 version = releases.fabricVersion
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+def mc = findProperty('mc') ?: '1.20.1'
+if (!(mc in ['1.20.1', '1.21.1'])) throw new GradleException("Unsupported Minecraft $mc")
+def modern = mc == '1.21.1'
+def jdk = modern ? 21 : 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(jdk)
+layout.buildDirectory.set(file("build/$mc"))
+base.archivesName = "foliage-reborn-fabric-$mc"
 
 repositories {
     mavenCentral()
     maven { url = 'https://api.modrinth.com/maven' }
 }
 dependencies {
-    minecraft 'com.mojang:minecraft:1.20.1'
+    minecraft "com.mojang:minecraft:${mc}"
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.19.5'
-    modCompileOnly 'maven.modrinth:sodium:mc1.20.1-0.5.8'
+    if (!modern) modCompileOnly 'maven.modrinth:sodium:mc1.20.1-0.5.8'
 }
 
 // Only the renderer, motion and LOD code are loader-independent.
@@ -24,22 +30,33 @@ def shared = tasks.register('copyShared', Sync) {
     from('../src/main/java') {
         include '**/SprigMeshes.java', '**/LodGrid.java', '**/ContactField.java',
                 '**/ClientLod.java', '**/ClientContacts.java', '**/WindShader.java', '**/WindLookup.java',
-                '**/LeafGeometry.java', '**/LeafSpecies.java'
+                '**/LeafDrop.java', '**/LeafGeometry.java', '**/LeafSpecies.java'
     }
     into layout.buildDirectory.dir('shared')
 }
 
 sourceSets.main {
-    java.srcDirs = ['../src/fabric/java', '../src/mc1.20.1/java']
+    java.srcDirs = ['../src/fabric/java', "../src/mc${mc}/java"]
+    if (modern) java.exclude '**/SodiumContextMixin.java', '**/ResourcesMixin.java'
     java.srcDir shared
     resources.srcDirs = ['../src/fabric/resources']
 }
 processResources {
     inputs.property 'release', project.version
-    filesMatching('fabric.mod.json') { expand release: project.version }
+    filesMatching('fabric.mod.json') { expand release: project.version, mc: mc, jdk: jdk, api: modern ? ', "fabric-resource-loader-v0": "*"' : '' }
+    filesMatching('foliagereborn.fabric.mixins.json') {
+        if (modern) filter { line -> line.contains('"SodiumContextMixin"') || line.contains('"ResourcesMixin"') ? null : line }
+    }
+    filesMatching('pack.mcmeta') { expand format: modern ? 34 : 15 }
     from('../src/main/resources') { include 'assets/**' }
 }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 17
+    options.release = jdk
 }
+
+tasks.register('stageDistribution', Copy) {
+    from tasks.named('remapJar').flatMap { it.archiveFile }
+    into file("../build/distributions/$mc/fabric")
+}
+build.finalizedBy stageDistribution

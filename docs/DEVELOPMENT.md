@@ -2,7 +2,7 @@
 
 ## 🛠️ Compatibility
 
-The release baseline is v1.2.2 on Forge and NeoForge. Fabric is a separate v1.0.1 line. See [project history](PROJECT_HISTORY.md) for the scope of earlier tests.
+The release baseline is v1.2.2 on Forge and NeoForge. Fabric v1.2.2 targets the same two game versions. See [project history](PROJECT_HISTORY.md) for the scope of earlier tests.
 
 | Minecraft | Loader | Java | Local verification after v1.2.2 |
 |---|---|---|---|
@@ -12,7 +12,7 @@ The release baseline is v1.2.2 on Forge and NeoForge. Fabric is a separate v1.0.
 | 1.21.1 | NeoForge 21.1.247 | 21 | Stock terrain binding, rain, disabling Oak, cancel and restore defaults |
 | 1.20.1 | Fabric Loader 0.19.5 | 17 | Local remap, Sodium 0.5.8, Fabric API 0.92.2, eight types and F8 menu, shaders off |
 
-Fabric uses the shared geometry, neighbor checks, LOD, wind and contact code. Its renderer hooks, quad layout and properties menu follow Fabric APIs. Fabric has no custom rain system, per-species switches, mixed bark rolls, azaleas or Iris pack contact adapter. The two original cherry spray groups are available. Keep the renderer-specific quad constructors and alpha readers separate.
+Fabric v1.2.2 supports all ten leaf types, mixed branches, rain drips and F8 settings. Use JDK 17 with `gradlew.bat -p fabric build -Pmc=1.20.1` or JDK 21 with `gradlew.bat -p fabric build -Pmc=1.21.1`. Both builds use shared leaf geometry and movement. 1.20.1 supports the Sodium 0.5.8 adapter. On 1.21.1 install Fabric API for resource loading and use the stock renderer. Builds are staged under `build/distributions/<minecraft>/<loader>/`.
 
 Bliss, Photon v1.4 and Eclipse Unstable were tested for rain drips on Forge 1.20.1 in v1.1.0. Active Iris packs, 1.21.1 shader packs and live multiplayer remain unverified. All builds are client-only.
 
