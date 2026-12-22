@@ -1,4 +1,6 @@
 {
+  "foliagereborn.config.smallCards": "Small cards",
+  "foliagereborn.config.smallCards.tip": "Experimental. Smaller sprays may leave more gaps and increase rendering cost.",
   "foliagereborn.config.motionDisabled": "Motion off (disableWind flag)",
   "foliagereborn.config.motionAtlas": "Motion off: leaf atlas unavailable",
   "foliagereborn.config.motionMissing": "Motion unconfirmed. Check renderer log.",

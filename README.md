@@ -1,12 +1,20 @@
 # Foliage Reborn
 
-**v1.2.2 · Minecraft Java Edition 1.20.1 and 1.21.1 · Fabric, Forge and NeoForge · Client-side**
+**Minecraft Java Edition 1.20.1 and 1.21.1 · Forge and NeoForge v1.3.0 · Fabric v1.2.2 · Client-side**
 
 Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
 ![Mixed forest in Foliage Reborn 0.9.0 with Bliss shaders](docs/images/forest-0.9.0.png)
 
 *Shown with Bliss shaders. Shaders are optional.*
+
+## 🌿 [Interactive leaf guide · คู่มือ Foliage Reborn ภาษาไทย](docs/LEAF_GUIDE.html)
+
+Rotate all ten leaf types, reveal the wireframe, and compare the original foliage with the experimental Small Cards setting. The guide is in Thai.
+
+**On GitHub**, choose **Code → Download ZIP**, extract the entire folder, then open `docs/LEAF_GUIDE.html` in your browser. Keep the `docs` and `src` folders together so the screenshots and textures load.
+
+**วิธีเปิดคู่มือ** เลือก **Code → Download ZIP** บน GitHub แตกไฟล์ทั้งโฟลเดอร์ แล้วเปิด `docs/LEAF_GUIDE.html` ในเบราว์เซอร์เพื่อหมุนดูช่อใบและเปรียบเทียบขนาดได้แบบออฟไลน์
 
 ## How to install
 
@@ -16,10 +24,10 @@ Choose the JAR matching your Minecraft profile. Use only one loader and one matc
 | --- | --- | --- | --- |
 | 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.2.2.jar` |
 | 1.21.1 | Fabric Loader 0.19.5 + Fabric API | 21 | `foliage-reborn-fabric-1.21.1-1.2.2.jar` |
-| 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.2.2.jar` |
-| 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.2.2.jar` |
-| 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.2.2.jar` |
-| 1.21.1 | NeoForge 21.1.247 | 21 | `foliage-reborn-neoforge-1.21.1-1.2.2.jar` |
+| 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.3.0.jar` |
+| 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.3.0.jar` |
+| 1.20.1 | NeoForge 47.1.106 (legacy) | 17 | `foliage-reborn-neoforge-1.20.1-1.3.0.jar` |
+| 1.21.1 | NeoForge 21.1.247 | 21 | `foliage-reborn-neoforge-1.21.1-1.3.0.jar` |
 
 Close Minecraft, remove any previous Foliage Reborn JAR and place the matching file in your profile’s `mods` folder. Launch the matching profile and open any world. Foliage Reborn applies automatically to existing trees and leaf blocks you place yourself.
 
@@ -42,6 +50,16 @@ Watch the underside of a tree during rain. Translucent drops gather at leaf tips
 ## Choose your leaf types
 
 Open **Mods → Foliage Reborn → Config** on Forge or NeoForge. In **Leaf types**, turn off any species to restore its original game or resource pack model. In **Motion**, turn **Rain drips** off to stop the water effect without changing wind or weather settings. Choose **Done** to save and refresh the world, **Cancel** to discard edits, or **Defaults** to reset all pages.
+
+## Switch leaf size in v1.3.0
+
+One JAR includes both styles on Forge and NeoForge. Open **Mods → Foliage Reborn → Config → Canopy → Small cards**. Leave it **Off** for the original foliage or turn it **On** for smaller sprays. Select **Done** to save and refresh the visible leaves. You can switch back in the same menu.
+
+Small cards use the full leaf artwork at about 60% of the original width and length. You may see more sky through the canopy. Nearby foliage uses more geometry, so keep the original style if you prefer lower rendering cost. To edit the setting outside the game, change `smallCards` under `[canopy]` in `config/foliagereborn-client.toml`.
+
+![Canopy settings with Small cards enabled in Forge 1.20.1](docs/images/small-cards/menu.png)
+
+[Read the v1.3.0 changelog](CHANGELOG.md)
 
 ## Shape your trees
 

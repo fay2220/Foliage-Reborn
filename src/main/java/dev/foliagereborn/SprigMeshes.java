@@ -25,6 +25,11 @@ final class SprigMeshes {
         }
     }
 
+    static final float CARD_SCALE = 0.60f;
+    // The old corner already contains two independent cards. Budget per original
+    // card, counting both windings and charging a second pair for each fold.
+    static final float FULL_MULTIPLIER = 1.5f;
+    static final float MEDIUM_MULTIPLIER = 1.5f;
     private static final int VARIANTS = 16;
     static final int CORNER_PROFILES = 32;
     private static final int DOWN = 1 << Direction.DOWN.ordinal();
@@ -73,7 +78,6 @@ final class SprigMeshes {
     }
 
     private record Root(float u0, float u1, float base, float tip) {
-        // Show more of the natural cutout along the edges of the rim.
         Root withFringe() {
             float end = tip < base ? 0.08f : 15.92f;
             float half = Math.max(6.4f, Math.abs(end - base) / 2);
@@ -89,8 +93,8 @@ final class SprigMeshes {
     private static final int BRANCH_START = 8;
     private static final float BRANCH_CHANCE = 0.20f;
     // Bound the cross product of shape, texture and uncommon wall masks per atlas and species.
-    private final ConcurrentMap<Integer, List<BakedQuad>> panels = CacheBuilder.newBuilder()
-            .maximumSize(16384).<Integer, List<BakedQuad>>build().asMap();
+    private final ConcurrentMap<Long, List<BakedQuad>> panels = CacheBuilder.newBuilder()
+            .maximumSize(16384).<Long, List<BakedQuad>>build().asMap();
     private final List<BakedQuad> preview;
 
     private final FoliageConfig.Shape shape;
@@ -124,6 +128,8 @@ final class SprigMeshes {
                         boolean openBelow, int logs, int drapes, int edges, int bark, int joins,
                         Direction corner, LodGrid.Detail detail) {
         long position = positionKey(x, y, z) ^ style.salt;
+        // Opposite parity for all six face neighbours, including negative coordinates.
+        int layout = shape.smallCards() ? 2 * (1 + detail.ordinal()) + ((x ^ y ^ z) & 1) : 0;
         int snowVariant = variant(position, SNOW);
         if (snowAbove && snowVariant < 6) walls |= UP;
         var lighting = Lighting.of(leafMask, logs);
@@ -167,16 +173,16 @@ final class SprigMeshes {
             if (slot == branch) {
                 int profile = slot < CORE ? cornerProfile(position, slot, phase, patch, openX, openZ) : variant(position, slot);
                 int texture = BRANCH_START + branchType;
-                append(result, panel(slot, profile, walls, lighting, detail == LodGrid.Detail.FAR, texture,
+                append(result, panel(slot, profile, walls, lighting, layout, detail == LodGrid.Detail.FAR, texture,
                         slot < CORE ? exposure(position, slot, profile, air, contour) : 0));
             } else if (slot < CORE && (drapes & (1 << side)) != 0) {
-                append(result, panel(DRAPE_START + slot, variant(position, slot), 0, lighting, false));
+                append(result, panel(DRAPE_START + slot, variant(position, slot), 0, lighting, layout, false));
             } else if (slot < CORE) {
                 int profile = cornerProfile(position, slot, phase, patch, openX, openZ);
-                append(result, outerPanel(position, slot, profile, walls, lighting, detail == LodGrid.Detail.FAR,
+                append(result, outerPanel(position, slot, profile, walls, lighting, layout, detail == LodGrid.Detail.FAR,
                         exposure(position, slot, profile, air, contour)));
             } else {
-                append(result, panel(slot, variant(position, slot), walls, lighting, detail == LodGrid.Detail.FAR));
+                append(result, panel(slot, variant(position, slot), walls, lighting, layout, detail == LodGrid.Detail.FAR));
             }
         }
         if (!enclosed) {
@@ -189,12 +195,12 @@ final class SprigMeshes {
                 // Adjacent overlapping roots must never be coplanar, even if
                 // the hash selects identical profiles on both sides.
                 int rootProfile = joins == 0 ? profile : (profile & ~2) | (((x ^ y ^ z) & 1) << 1);
-                append(result, panel(LOG_START + face, rootProfile, contact, lighting, false));
+                append(result, panel(LOG_START + face, rootProfile, contact, lighting, layout, shape.smallCards() && detail == LodGrid.Detail.FAR));
                 // Snow and additional contacts have priority over the rim.
                 if (contacts == 1 && !snowAbove) {
                     // Rim slots use wall bits for air edges and texture bits for
                     // an optional covered corner (0 = none, 1..6 = direction).
-                    append(result, panel(RIM_START + face, profile, edges, lighting, false,
+                    append(result, panel(RIM_START + face, profile, edges, lighting, layout, false,
                             corner == null ? 0 : corner.ordinal() + 1, 0));
                 }
             }
@@ -207,17 +213,17 @@ final class SprigMeshes {
                 if (sample(position, 10) >= skip) {
                     int slot = openBelow && sample(position, 13) < 0.25f + 0.5f * patch ? FRINGE : DROOP;
                     if ((leafMask & ~walls & (1 << Direction.DOWN.ordinal())) != 0) slot = LOWER_SEAM;
-                    append(result, outerPanel(position, slot, variant(position, DROOP), walls, lighting, false,
+                    append(result, outerPanel(position, slot, variant(position, DROOP), walls, lighting, layout, false,
                             exposure(position, slot, 0, air, contour)));
                 }
                 if (!snowAbove && sample(position, 11) >= skip) {
                     int slot = (leafMask & ~walls & UP) != 0 ? UPPER_SEAM : SPRAY;
-                    append(result, outerPanel(position, slot, variant(position, SPRAY), walls, lighting, false,
+                    append(result, outerPanel(position, slot, variant(position, SPRAY), walls, lighting, layout, false,
                             exposure(position, slot, 0, air, contour)));
                 }
             }
             if (snowAbove) {
-                append(result, panel(SNOW, snowVariant, walls & ~UP, lighting, false));
+                append(result, panel(SNOW, snowVariant, walls & ~UP, lighting, layout, false));
             }
         }
         return List.copyOf(result);
@@ -301,7 +307,7 @@ final class SprigMeshes {
         return axes | band << 3;
     }
 
-    private List<BakedQuad> outerPanel(long position, int slot, int variant, int walls, Lighting lighting, boolean flat,
+    private List<BakedQuad> outerPanel(long position, int slot, int variant, int walls, Lighting lighting, int layout, boolean flat,
                                        int exposure) {
         // Position salts are independent of the profile, including after a detail change.
         // Reserve one sixteenth for the denser cutout, as in the original outer mix.
@@ -313,37 +319,40 @@ final class SprigMeshes {
             texture = fraction * 100 < shape.branches() ? 4 + (int) (pick * 3 / 16)
                     : (int) (pick * 4 / 16);
         }
-        return panel(slot, variant, walls, lighting, flat, texture, exposure);
+        return panel(slot, variant, walls, lighting, layout, flat, texture, exposure);
     }
 
-    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat) {
-        return panel(slot, variant, walls, lighting, flat, 0, 0);
+    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, int layout, boolean flat) {
+        return panel(slot, variant, walls, lighting, layout, flat, 0, 0);
     }
 
-    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, boolean flat, int texture,
+    private List<BakedQuad> panel(int slot, int variant, int walls, Lighting lighting, int layout, boolean flat, int texture,
                                   int exposure) {
         // Exposure (5), flat (1), lighting (6), walls (6), texture (4), slot (5), profile (5).
         int key = exposure << 27 | (flat ? 1 << 26 : 0) | lighting.key() << 20 | walls << 14
                 | texture << 10 | slot << 5 | variant;
-        var cached = panels.get(key);
+        // Bits 0..31 above remain unchanged. Bit 32 = coordinate parity,
+        // 33..34 = 0 legacy / 1 full / 2 medium / 3 far. Zero-extend exposure.
+        long cacheKey = Integer.toUnsignedLong(key) | ((long) layout << 32);
+        var cached = panels.get(cacheKey);
         if (cached != null) return cached;
         // Preserve the 16-profile seeds for cores, contacts, snow and spruce drapes.
         int seed = slot < CORE ? slot * CORNER_PROFILES + variant : slot * VARIANTS + variant;
-        return panels.computeIfAbsent(key, ignored -> bake(seed, slot, variant, walls, lighting, flat, texture, exposure));
+        return panels.computeIfAbsent(cacheKey, ignored -> bake(seed, slot, variant, walls, lighting, layout, flat, texture, exposure));
     }
 
     private static float jitter(long seed, int salt, float radius) {
         return (2 * sample(seed, salt) - 1) * radius;
     }
 
-    private List<BakedQuad> bake(long seed, int slot, int variant, int walls, Lighting lighting, boolean flat,
+    private List<BakedQuad> bake(long seed, int slot, int variant, int walls, Lighting lighting, int layout, boolean flat,
                                  int texture, int exposure) {
         boolean seam = slot == LOWER_SEAM || slot == UPPER_SEAM;
         if (!seam && slot >= LOG_START) {
             if (slot >= RIM_START) return anchor(seed, FACES[slot - RIM_START], lighting, true, walls,
                     texture == 0 ? null : FACES[texture - 1]);
-            if (slot >= DRAPE_START) return drape(seed, FACES[Direction.NORTH.ordinal() + slot - DRAPE_START], lighting);
-            if (walls != 0) return barkContact(seed, FACES[slot - LOG_START], lighting, walls & ~(1 << (slot - LOG_START)));
+            if (slot >= DRAPE_START) return drape(seed, FACES[Direction.NORTH.ordinal() + slot - DRAPE_START], lighting, layout);
+            if (walls != 0) return barkContact(seed, FACES[slot - LOG_START], lighting, walls & ~(1 << (slot - LOG_START)), flat);
             return anchor(seed, FACES[slot - LOG_START], lighting, false, 0, null);
         }
         float scale = 0.8f + 0.5f * sample(seed, 0);
@@ -525,6 +534,16 @@ final class SprigMeshes {
             fold = 0;
         }
         float light = lighting.brightness(seed);
+        if (layout != 0) {
+            boolean branch = texture >= BRANCH_START;
+            boolean paired = !flat && !branch && (slot < CORE || style == Style.CHERRY && slot != SNOW);
+            boolean dense = slot == SNOW || (core ? sample(seed, 7) < 0.8f : texture == outer.size());
+            var sprite = branch ? branches.get(texture - BRANCH_START)
+                    : dense ? crown : outer.get(texture % outer.size());
+            float cardRadius = paired ? size * (slot < CORE ? 0.73f : 0.70f) : size;
+            return smallSpray(seed, slot, layout, sprite, center, along, across, cardRadius,
+                    walls, lighting, light, flipV && !(style == Style.CHERRY && !core));
+        }
         if (texture >= BRANCH_START) {
             return foldedPanel(branches.get(texture - BRANCH_START), center, along, across, size,
                     walls, fold, lighting, light, sample(seed, 9) < 0.5f, false);
@@ -554,6 +573,61 @@ final class SprigMeshes {
         }
         return foldedPanel(blade, center, along, across, size,
                 walls, fold, lighting, light, sample(seed, 9) < 0.5f, flipV);
+    }
+
+    // Keep the host's jittered pivot and seam reach. Scatter the smaller pieces
+    // across that footprint, with independent turns about all three local axes.
+    private List<BakedQuad> smallSpray(long seed, int slot, int layout, TextureAtlasSprite blade,
+                                       Vector3f center, Vector3f along, Vector3f across, float radius,
+                                       int walls, Lighting lighting, float light, boolean flipV) {
+        int level = layout >>> 1;
+        boolean full = level == 1;
+        boolean far = level == 3;
+        boolean corner = slot < CORE;
+        boolean core = slot == CORE || slot == CORE + 1;
+        boolean drape = slot >= DRAPE_START && slot < RIM_START;
+        boolean paired = (corner || (style == Style.CHERRY && slot != SNOW)) && !branches.contains(blade);
+        float multiplier = full ? FULL_MULTIPLIER : MEDIUM_MULTIPLIER;
+        int count = far ? 1 : Math.round((paired ? 2 : 1) * multiplier);
+        // One corner and the two cores reserve room for the short central fold.
+        if (full && (slot == CORE - 1 || core)) count = 2;
+        if (!full && !far && !paired && slot == CORE + 1) count = 1;
+        if (full && slot >= DROOP && !drape) count = 3;
+        long key = seed * 101 + slot * 7L + (layout & 1);
+        var result = new ArrayList<BakedQuad>(2 * count + 2);
+        for (int i = 0; i < count; i++) {
+            long id = key * 3 + i;
+            float scale = CARD_SCALE * (1 + 0.08f * ((int) (sample(id, 80) * 3) - 1));
+            float sign = i == 0 ? -1 : i == 1 ? 1 : 0;
+            float lateral = count == 1 ? 0 : sign * (paired ? 0.59f : 0.39f);
+            float depth = count == 1 || drape ? 0 : count == 3 ? (i == 2 ? 0.49f : -0.24f) : sign * 0.28f;
+            var pivot = new Vector3f(center).fma(radius * (lateral + jitter(id, 81, 0.09f)), across)
+                    .fma(radius * (depth + jitter(id, 82, 0.09f)), along);
+            float turn = sign * 0.54f + jitter(id, 83, 0.43f);
+            float pitch = jitter(id, 84, 0.51f);
+            float roll = jitter(id, 85, 0.48f);
+            if (drape || slot == SNOW) {
+                turn *= 0.28f;
+                pitch *= 0.26f;
+                roll *= 0.26f;
+            }
+            var axis = new Vector3f(across).rotateY(turn);
+            var stem = new Vector3f(along).rotateY(turn).rotateAxis(pitch, axis.x, axis.y, axis.z);
+            axis.rotateAxis(roll, stem.x, stem.y, stem.z);
+            float fold = full && slot == CORE && i == 0 ? SHALLOW : 0;
+            // Keep the same pivots and rotations for A/B comparisons. Scale
+            // only the physical square. Both wings share the original sprite.
+            var radial = new Vector3f(pivot).sub(0.5f, 0.5f, 0.5f);
+            boolean flipU = sample(id, 89) < 0.5f;
+            if (!drape && slot != SNOW) {
+                float shift = radius * (1 - scale) * 0.58f;
+                pivot.fma(shift * Math.max(-1, Math.min(1, axis.dot(radial) * 2.65f)), axis)
+                        .fma(shift * Math.max(-1, Math.min(1, stem.dot(radial) * 2.65f)), stem);
+            }
+            append(result, foldedPanel(blade, pivot, stem, axis, radius * scale, walls, fold, lighting, light,
+                    flipU, flipV));
+        }
+        return List.copyOf(result);
     }
 
     // A fixed pair of square cards, transformed by the existing placement.
@@ -597,13 +671,19 @@ final class SprigMeshes {
     // Start above the log, cross its rim before descending below y=0,
     // then stay within the single air cell to that side. The inverted
     // fold lifts the two wings away from the bark.
-    private List<BakedQuad> drape(long seed, Direction side, Lighting lighting) {
+    private List<BakedQuad> drape(long seed, Direction side, Lighting lighting, int layout) {
         var outward = new Vector3f(side.getStepX(), 0, side.getStepZ());
         var across = new Vector3f(outward.z, 0, -outward.x);
         float tilt = 1.12f + jitter(seed, 1, 0.05f);
         var along = new Vector3f(outward).rotateAxis(tilt, across.x, 0, across.z);
         float radius = 0.48f + jitter(seed, 0, 0.01f);
         var center = new Vector3f(0.5f, 0.27f, 0.5f).fma(0.41f, outward).fma(radius, along);
+        if (layout != 0) {
+            // Translate the shortened drape back to its original attachment.
+            center.fma(radius * (CARD_SCALE - 1), along);
+            return smallSpray(seed, DRAPE_START, layout, crown, center, along, across, radius, 0,
+                    lighting, lighting.brightness(seed), false);
+        }
         return foldedPanel(crown, center, along, across, radius, 0, -OUTER_FOLD, lighting,
                 lighting.brightness(seed), sample(seed, 9) < 0.5f, false);
     }
@@ -668,9 +748,9 @@ final class SprigMeshes {
         return crop;
     }
 
-    // Spend the same four quads as a root pair. The stationary crown covers
+    // The stationary crown covers
     // the bark through alpha gaps, while a tilted blade crosses the middle.
-    private List<BakedQuad> barkContact(long seed, Direction log, Lighting lighting, int joins) {
+    private List<BakedQuad> barkContact(long seed, Direction log, Lighting lighting, int joins, boolean flat) {
         var outward = new Vector3f(-log.getStepX(), -log.getStepY(), -log.getStepZ());
         var along = log.getStepY() == 0 ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
         if (joins != 0) {
@@ -703,7 +783,21 @@ final class SprigMeshes {
         float length = Math.min(1.04f, (left + right) * Math.abs(root.tip - root.base) / (root.u1 - root.u0));
         float sweep = Math.min(length * 0.90f, 0.89f + jitter(seed, 25, 0.032f));
         var step = new Vector3f(outward).mul((float) Math.sqrt(length * length - sweep * sweep)).fma(-sweep, across);
-        contactPair(result, start, along, left, right, step, root, light, lighting);
+        // The backing and diagonal join are continuous seam covers, not sprays.
+        // Split the moving blade at the face centre and keep both outside endpoints.
+        if (shape.smallCards() && joins != 0 && !flat) {
+            float width = (left + right) * CARD_SCALE;
+            contactPair(result, new Vector3f(start).fma(-left, along), along, 0, width,
+                    new Vector3f(step).mul(CARD_SCALE), root, light, lighting);
+            var other = new Vector3f(step).fma(0.09f, outward).normalize(length * CARD_SCALE);
+            contactPair(result, new Vector3f(start).fma(right, along), along, width, 0,
+                    other, root, light, lighting);
+        } else if (shape.smallCards() && joins == 0) {
+            contactPair(result, start, along, left * CARD_SCALE, right * CARD_SCALE,
+                    step.mul(CARD_SCALE), root, light, lighting);
+        } else {
+            contactPair(result, start, along, left, right, step, root, light, lighting);
+        }
         return List.copyOf(result);
     }
 
@@ -759,6 +853,7 @@ final class SprigMeshes {
             // Leave 0.01 block on each side, including the sideways
             // displacement from turning the blade around the log axis.
             float width = 0.98f - 2 * reach * Math.abs(turn);
+            if (shape.smallCards()) width *= CARD_SCALE;
             float length = width * Math.abs(uv.tip() - uv.base()) / (uv.u1() - uv.u0());
             float angle = rim ? 0.37f + jitter(seed, side + 4, 0.16f)
                     : 0.88f + jitter(seed, side + 4, 0.12f);
@@ -793,6 +888,12 @@ final class SprigMeshes {
         float halfWidth = step.length() * 0.5f;
         var start = new Vector3f(0.5f).fma(-0.26f, outward).fma(0.43f, tangent)
                 .fma(jitter(profile, 0, 0.49f - halfWidth), across);
+        if (shape.smallCards()) {
+            float half = halfWidth * CARD_SCALE;
+            contactPair(result, start, across, half, half, step.mul(CARD_SCALE),
+                    new Root(0.08f, 15.92f, 15.92f, 0.08f), light, lighting);
+            return;
+        }
         var a = new Vector3f(start).fma(-halfWidth, across);
         var b = new Vector3f(start).fma(halfWidth, across);
         var c = new Vector3f(b).add(step);

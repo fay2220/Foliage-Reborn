@@ -120,6 +120,7 @@ public final class FoliageScreen extends Screen {
             slider(right, y + 24, "rotation", YAW, "°");
             slider(left, y + 48, "tilt", TILT, "°");
             slider(right, y + 48, "cherryBranches", BRANCHES, "%");
+            toggle(width / 2 - 75, y + 72, "smallCards", SMALL_CARDS);
         } else {
             toggle(left, y, "players", PLAYERS);
             toggle(right, y, "mobs", MOBS);
@@ -145,7 +146,7 @@ public final class FoliageScreen extends Screen {
         addRenderableWidget(Button.builder(label("reset"), b -> {
             for (var option : new Slider[]{BEND, REACH, RECOVERY, RANGE, POWER, DISTANCE, DENSITY,
                     CLUSTER, SIZE, YAW, TILT, BRANCHES}) numbers.put(option, option.value().getDefault());
-            for (var option : new ForgeConfigSpec.BooleanValue[]{PLAYERS, MOBS, WIND, WEATHER, RAIN})
+            for (var option : new ForgeConfigSpec.BooleanValue[]{PLAYERS, MOBS, WIND, WEATHER, RAIN, SMALL_CARDS})
                 switches.put(option, option.getDefault());
             LEAVES.values().forEach(option -> switches.put(option, option.getDefault()));
             rebuildWidgets();
@@ -184,8 +185,8 @@ public final class FoliageScreen extends Screen {
             graphics.drawCenteredString(font, label("leaves.hint"), width / 2, y + 125, 0xbbbbbb);
         }
         if (page == Page.CANOPY) {
-            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 83, 0xbbbbbb);
-            graphics.drawCenteredString(font, label("pack"), width / 2, y + 101, 0xbbbbbb);
+            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 99, 0xbbbbbb);
+            graphics.drawCenteredString(font, label("pack"), width / 2, y + 116, 0xbbbbbb);
         }
     }
 }

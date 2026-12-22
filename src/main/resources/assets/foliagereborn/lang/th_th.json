@@ -1,4 +1,6 @@
 {
+  "foliagereborn.config.smallCards": "ช่อใบเล็ก",
+  "foliagereborn.config.smallCards.tip": "ทดลองลดขนาดช่อใบ อาจเห็นช่องว่างมากขึ้นและใช้เวลาเรนเดอร์เพิ่มขึ้น",
   "foliagereborn.config.motionDisabled": "ปิดการเคลื่อนไหวด้วย disableWind",
   "foliagereborn.config.motionAtlas": "ปิดการเคลื่อนไหวเพราะโหลดลายใบไม้ไม่ได้",
   "foliagereborn.config.motionMissing": "ยังไม่พบระบบขยับใบไม้ ตรวจสอบ log",

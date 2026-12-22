@@ -25,6 +25,8 @@ final class FoliageConfig {
     static final Slider POWER = slider("strength", "Wind strength in percent.", 100, 0, 200, 5);
     static final Slider DISTANCE = slider("distance", "Wind fades out by this many blocks.", 96, 16, 160, 4);
     static { BUILDER.pop().push("canopy"); }
+    static final ForgeConfigSpec.BooleanValue SMALL_CARDS = BUILDER.comment(
+            "Use smaller leaf sprays. May leave more gaps and increase rendering cost.").define("smallCards", false);
     static final Slider DENSITY = slider("density", "Optional foliage in percent.", 100, 0, 120, 5);
     static final Slider CLUSTER = slider("clustering", "Pull sprays toward the block center.", 100, 50, 150, 5);
     static final Slider SIZE = slider("size", "Outer spray size in percent.", 100, 75, 120, 5);
@@ -43,9 +45,10 @@ final class FoliageConfig {
         BUILDER.pop();
     }
 
-    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches) {
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, boolean smallCards) {
         static Shape read() {
-            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get());
+            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(),
+                    Boolean.parseBoolean(System.getProperty("foliagereborn.smallCards", Boolean.toString(SMALL_CARDS.get()))));
         }
     }
     static final ForgeConfigSpec SPEC = BUILDER.build();

@@ -2,7 +2,7 @@
 
 ## 🛠️ Compatibility
 
-The release baseline is v1.2.2 on Forge and NeoForge. Fabric v1.2.2 targets the same two game versions. See [project history](PROJECT_HISTORY.md) for the scope of earlier tests.
+Forge and NeoForge v1.3.0 include both leaf sizes in one JAR per target. The earlier compatibility checks below cover the v1.2.2 baseline. Fabric v1.2.2 targets the same two game versions. See [project history](PROJECT_HISTORY.md) for the scope of earlier tests.
 
 | Minecraft | Loader | Java | Local verification after v1.2.2 |
 |---|---|---|---|

@@ -14,7 +14,7 @@ import net.minecraft.core.Direction;
 import static net.minecraft.client.renderer.texture.TextureAtlasSprite.load;
 
 public final class MeshChecks {
-    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65);
+    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, false);
 
     private static SprigMeshes meshes(SprigMeshes.Style style) throws IOException {
         String type = style.name().toLowerCase(Locale.ROOT) + "_";
@@ -44,7 +44,11 @@ public final class MeshChecks {
     }
 
     private static void check(List<BakedQuad> a, List<BakedQuad> b, int i) {
-        if (a.isEmpty() || a.size() > 32 || a.size() != b.size()) throw new AssertionError("quad count " + i);
+        check(a, b, i, 32);
+    }
+
+    private static void check(List<BakedQuad> a, List<BakedQuad> b, int i, int limit) {
+        if (a.isEmpty() || a.size() > limit || a.size() != b.size()) throw new AssertionError("quad count " + i);
         for (int j = 0; j < a.size(); j++) {
             var q = a.get(j);
             var other = b.get(j);
@@ -135,12 +139,98 @@ public final class MeshChecks {
         }
     }
 
+    private static final FoliageConfig.Shape SMALL = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, true);
+
+    private static float length(BakedQuad q, int offset) {
+        float sum = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            float delta = value(q, offset + axis) - value(q, axis);
+            sum += delta * delta;
+        }
+        return (float) Math.sqrt(sum);
+    }
+
+    private static boolean sameOrientations(List<BakedQuad> a, List<BakedQuad> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i += 2) {
+            for (int offset : new int[]{8, 24}) {
+                var q = a.get(i);
+                var r = b.get(i);
+                for (int axis = 0; axis < 3; axis++) {
+                    float u = (value(q, offset + axis) - value(q, axis)) / length(q, offset);
+                    float v = (value(r, offset + axis) - value(r, axis)) / length(r, offset);
+                    if (Math.abs(u - v) > 0.00001f) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void smallChecks(SprigMeshes original, SprigMeshes reverse, long[][] totals) {
+        var small = original.withShape(SMALL);
+        var again = reverse.withShape(SMALL);
+        for (var detail : LodGrid.Detail.values()) {
+            // East log, vertical joins. Both outside tips must cross the seam.
+            var joined = small.get(15, -49, 15, 32, 3, false, false, 32, 0, 0, 32, 3, null, detail);
+            boolean low = false, high = false;
+            int start = joined.size() - (detail == LodGrid.Detail.FAR ? 6 : 8);
+            for (int j = start; j < joined.size() - 4; j += 2) {
+                var blade = joined.get(j);
+                for (int k : new int[]{0, 8}) {
+                    if (Math.abs(value(blade, k) - 1.005f) > 0.0001f) throw new AssertionError("Detached root");
+                    low |= value(blade, k + 1) < 0;
+                    high |= value(blade, k + 1) > 1;
+                }
+            }
+            if (!low || !high) throw new AssertionError("Detached vertical join");
+        }
+        for (var detail : LodGrid.Detail.values()) {
+            var counts = totals[detail.ordinal()];
+            for (int i = 0; i < 512; i++) {
+                int mask = i % 63;
+                int x = i - 256, y = i % 29 - 60, z = 15;
+                var old = original.get(x,y,z,0,mask,false,(mask&1)==0,0,0,0,0,0,null,detail);
+                var next = small.get(x,y,z,0,mask,false,(mask&1)==0,0,0,0,0,0,null,detail);
+                check(next, again.get(x,y,z,0,mask,false,(mask&1)==0,0,0,0,0,0,null,detail), 0, 44);
+                if ((detail == LodGrid.Detail.FAR && next.size() != old.size())
+                        || (detail == LodGrid.Detail.FULL && next.size() > old.size() * 1.4))
+                    throw new AssertionError("Budget " + detail + " " + old.size() + " -> " + next.size());
+                for (var q : next) {
+                    float du = Math.abs(value(q, 12) - value(q, 4));
+                    float dv = Math.abs(value(q, 29) - value(q, 5));
+                    if (!(Math.abs(dv - 0.99f) < 0.00001f
+                            && (Math.abs(du - 0.99f) < 0.00001f || Math.abs(du - 0.495f) < 0.00001f)
+                            && Math.abs(length(q, 8) / du - length(q, 24) / dv) < 0.0001f))
+                        throw new AssertionError("Distorted or cropped spray");
+                }
+                if (i < 64) {
+                    for (int axis = 0; axis < 3; axis++) {
+                        var adjacent = small.get(x + (axis == 0 ? 1 : 0), y + (axis == 1 ? 1 : 0),
+                                z + (axis == 2 ? 1 : 0), 0, mask, false, (mask & 1) == 0,
+                                0, 0, 0, 0, 0, null, detail);
+                        if (sameOrientations(next, adjacent)) throw new AssertionError("Repeated adjacent sprays");
+                    }
+                }
+                counts[0]++;
+                counts[1] += old.size();
+                counts[2] += next.size();
+                check(sample(small, i, detail), sample(again, i, detail), i, 46);
+            }
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         WindChecks.run();
+        long[][] totals = new long[3][3];
+        // Fingerprint the original ordered streams, including sprite, tint, face and every vertex word.
+        var crc = new java.util.zip.CRC32();
+        var stream = new java.io.DataOutputStream(new java.util.zip.CheckedOutputStream(
+                java.io.OutputStream.nullOutputStream(), crc));
         for (var style : SprigMeshes.Style.values()) {
             var forward = meshes(style);
             var reverse = meshes(style);
             barkChecks(forward, reverse);
+            smallChecks(forward, reverse, totals);
             var details = LodGrid.Detail.values();
             var samples = new ArrayList<List<BakedQuad>>();
             for (var detail : details) {
@@ -151,10 +241,26 @@ public final class MeshChecks {
             // Include distance changes in the reversed traversal to catch flat/full key collisions.
             for (int n = samples.size() - 1; n >= 0; n--) {
                 int i = n % 1024;
+                stream.writeInt(samples.get(n).size());
+                for (var q : samples.get(n)) {
+                    stream.writeUTF(q.sprite().name());
+                    stream.writeInt(q.tint());
+                    stream.writeInt(q.side().ordinal());
+                    stream.writeBoolean(q.shade());
+                    for (int word : q.data()) stream.writeInt(word);
+                }
                 check(samples.get(n), sample(reverse, i, details[n / 1024]), i);
             }
         }
-        panel(meshes(SprigMeshes.Style.OAK), new File(args[0]));
+        if (crc.getValue() != 2442765793L) throw new AssertionError("Legacy quad stream changed");
+        for (var detail : LodGrid.Detail.values()) {
+            var c = totals[detail.ordinal()];
+            System.out.printf(Locale.ROOT, "%s n=%d old=%.4f small=%.4f%n", detail, c[0],
+                    (double) c[1] / c[0], (double) c[2] / c[0]);
+        }
+        var oak = meshes(SprigMeshes.Style.OAK);
+        panel(oak, new File(args[0]));
+        panel(oak.withShape(SMALL), new File(new File(args[0]).getParentFile(), "small.png"));
     }
 
     // Orthographic underside mask. Sample the shipped cutouts without lighting, mipmaps or GPU state.

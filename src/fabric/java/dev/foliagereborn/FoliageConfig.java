@@ -21,7 +21,10 @@ final class FoliageConfig {
 
     record Toggle(String key, boolean getDefault) {
         Toggle {
-            if (!"false".equalsIgnoreCase(DATA.getProperty(key))) DATA.setProperty(key, Boolean.toString(getDefault));
+            String stored = DATA.getProperty(key);
+            if (!"false".equalsIgnoreCase(stored) && !"true".equalsIgnoreCase(stored)) {
+                DATA.setProperty(key, Boolean.toString(getDefault));
+            }
         }
         boolean get() { return Boolean.parseBoolean(DATA.getProperty(key)); }
         void set(boolean value) { DATA.setProperty(key, Boolean.toString(value)); }
@@ -48,6 +51,7 @@ final class FoliageConfig {
     static final Toggle WEATHER = new Toggle("weather", true);
     static final Slider POWER = new Slider("windStrength", 100, 0, 200, 5);
     static final Slider DISTANCE = new Slider("distance", 96, 16, 160, 4);
+    static final Toggle SMALL_CARDS = new Toggle("smallCards", false);
     static final Slider DENSITY = new Slider("density", 100, 0, 120, 5);
     static final Slider CLUSTER = new Slider("clustering", 100, 50, 150, 5);
     static final Slider SIZE = new Slider("size", 100, 75, 120, 5);
@@ -61,9 +65,10 @@ final class FoliageConfig {
         for (var style : SprigMeshes.Style.values()) LEAVES.put(style, new Toggle("leaf." + style.name().toLowerCase(java.util.Locale.ROOT), true));
     }
 
-    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches) {
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, boolean smallCards) {
         static Shape read() {
-            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get());
+            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(),
+                    Boolean.parseBoolean(System.getProperty("foliagereborn.smallCards", Boolean.toString(SMALL_CARDS.get()))));
         }
     }
 
