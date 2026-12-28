@@ -1,6 +1,8 @@
 package dev.foliagereborn;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import java.util.EnumMap;
+import java.util.Locale;
 
 /** The Forge file and the in-game sliders share ranges, defaults and units. */
 final class FoliageConfig {
@@ -23,17 +25,30 @@ final class FoliageConfig {
     static final Slider POWER = slider("strength", "Wind strength in percent.", 100, 0, 200, 5);
     static final Slider DISTANCE = slider("distance", "Wind fades out by this many blocks.", 96, 16, 160, 4);
     static { BUILDER.pop().push("canopy"); }
+    static final ForgeConfigSpec.BooleanValue SMALL_CARDS = BUILDER.comment(
+            "Use smaller leaf sprays. May leave more gaps and increase rendering cost.").define("smallCards", false);
     static final Slider DENSITY = slider("density", "Optional foliage in percent.", 100, 0, 120, 5);
     static final Slider CLUSTER = slider("clustering", "Pull sprays toward the block center.", 100, 50, 150, 5);
     static final Slider SIZE = slider("size", "Outer spray size in percent.", 100, 75, 120, 5);
     static final Slider YAW = slider("rotation", "Rotate sprays around the vertical axis in degrees.", 0, -180, 180, 5);
     static final Slider TILT = slider("tilt", "Positive angles lower the outer tips in degrees.", 0, -30, 30, 1);
     static final Slider BRANCHES = slider("cherryBranches", "Percentage of exposed cherry sprays with sparse blossoms.", 65, 0, 100, 5);
-    static { BUILDER.pop(); }
+    static { BUILDER.pop().push("rain"); }
+    static final ForgeConfigSpec.BooleanValue RAIN = BUILDER.comment("Water drops from wet leaf tips during and after rain.")
+            .define("enabled", true);
+    static final EnumMap<SprigMeshes.Style, ForgeConfigSpec.BooleanValue> LEAVES = new EnumMap<>(SprigMeshes.Style.class);
+    static {
+        BUILDER.pop().push("leaves");
+        for (var style : SprigMeshes.Style.values()) {
+            LEAVES.put(style, BUILDER.define(style.name().toLowerCase(Locale.ROOT), true));
+        }
+        BUILDER.pop();
+    }
 
-    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches) {
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, boolean smallCards) {
         static Shape read() {
-            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get());
+            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(),
+                    Boolean.parseBoolean(System.getProperty("foliagereborn.smallCards", Boolean.toString(SMALL_CARDS.get()))));
         }
     }
     static final ForgeConfigSpec SPEC = BUILDER.build();

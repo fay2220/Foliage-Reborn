@@ -224,11 +224,131 @@ class GenerateSprays {
                 "{\"textures\":{\"particle\":\"foliagereborn:block/"+id+"\"}}\n");
     }
 
+    private static final int[] AZALEA = {0,0x3a4c26,0x50692c,0x6c8031,0x70922d};
+    private static final int[] LILAC = {0,0x773e68,0x9e5088,0xba62ce,0xd07be3,0xffd192};
+    private static final String[] ROUND = {"..443.",".44332","433322","332221","22211.","11...."};
+    private static final String[] AZALEA_SHAPES = {"fork","fan","spire","leaf","crown"};
+    // Preserve the original resource IDs for pack overrides. Leave more of the same bark exposed.
+    private static final String[] BRANCH_IDS = {"branch_80","branch_50","branch_20"};
+    private static final int[] WOOD_PERCENT = {86,62,30};
+
+    // Log side palettes, darkest to lightest. Both azaleas grow on oak logs.
+    private int[] bark() {
+        return switch (type.name) {
+            case "birch" -> new int[]{0x36342a,0x605e54,0xbebeae,0xd8d8ce,0xf0eeeb};
+            case "spruce" -> new int[]{0x2e1608,0x311e0b,0x3b2713,0x4d3317,0x553a1f};
+            case "jungle" -> new int[]{0x3e3013,0x503f16,0x59461a,0x684e20,0x7d5d26};
+            case "acacia" -> new int[]{0x504b40,0x585349,0x696259,0x7b7368,0x8d8477};
+            case "dark_oak" -> new int[]{0x292011,0x332715,0x3f311d,0x4a381e,0x584428};
+            case "mangrove" -> new int[]{0x3c2f23,0x443522,0x4e3f27,0x5a482c,0x675230};
+            case "cherry" -> BARK;
+            default -> new int[]{0x382b18,0x4c3d26,0x5f4a2b,0x745a36,0x917142};
+        };
+    }
+
+    private int[] foliage() {
+        return switch (type.name) {
+            case "birch" -> new int[]{0,0x354425,0x536231,0x697f43,0x819d51};
+            case "spruce" -> new int[]{0,0x203828,0x2c4a37,0x3a6449,0x4b7a55};
+            case "jungle", "mangrove" -> new int[]{0,0x233b16,0x345b20,0x49832b,0x629833};
+            case "acacia" -> new int[]{0,0x54461f,0x75652c,0x8e803b,0xaba24c};
+            case "azalea", "flowering_azalea" -> AZALEA;
+            case "cherry" -> LEAVES;
+            default -> new int[]{0,0x213c16,0x325c22,0x4c792d,0x69933b};
+        };
+    }
+
+    // Draw a connected skeleton and decorate tips before adding inner leaves.
+    private void mixed(int shape, boolean green) throws Exception {
+        int[] wood = bark(), leaves = foliage();
+        var tips = new ArrayList<Point>();
+        for (int[] path : (green && shape < 3 ? PATHS[shape] : WOOD[shape % 3])) {
+            Point a = joint(path[0],path[1]);
+            for (int k=2;k<path.length;k+=2) {
+                Point b = joint(path[k],path[k+1]);
+                int dx=b.x-a.x, dy=b.y-a.y, n=Math.max(Math.abs(dx),Math.abs(dy));
+                for (int j=0;j<=n;j++) {
+                    int x=a.x+Math.round(dx*j/(float)n), y=a.y+Math.round(dy*j/(float)n);
+                    stems.add(new Point(x,y));
+                    int width = green ? 2 : (shape==0 ? 3 : 2)+(y>40 ? 1 : 0)+(y>52 ? 1 : 0);
+                    for (int u=0;u<width;u++) {
+                        int off=u-width/2;
+                        int shade = u==0 ? random.nextInt(2) : 2+random.nextInt(3);
+                        dot(x+(Math.abs(dy)>=Math.abs(dx)?off:0), y+(Math.abs(dy)<Math.abs(dx)?off:0),
+                                green ? leaves[1+shade/2] : wood[shade]);
+                    }
+                }
+                a=b;
+            }
+            tips.add(a);
+        }
+        int target = green ? 0 : WOOD_PERCENT[shape];
+        int coverage = (shape==4 ? 54 : shape==3 ? 42 : 38)*4096/100;
+        int blossoms=0;
+        for (int i=0;i<800;i++) {
+            Point p = i<tips.size() ? tips.get(i) : stems.get(random.nextInt(stems.size()));
+            int d=(p.x<32 ? -1 : 1)*(i>=tips.size() && random.nextBoolean() ? -1 : 1);
+            int rise=i<tips.size() || random.nextInt(3)!=0 ? -1 : 1;
+            String[] mask = green && shape>=3 && i%2==0 ? OAK : type.blade;
+            if (mask==null) {
+                for(int needle=0;needle<3;needle++) {
+                    for(int k=0;k<8;k++) dot(p.x+d*k*(needle+1)/3,p.y+rise*k*(3-needle)/3,leaves[1+random.nextInt(4)]);
+                }
+            } else if ((mask==BLOOM || !green && type.name.equals("flowering_azalea")) &&
+                       (i==0 || random.nextInt(5)==0) && blossoms++<7) {
+                stamp(mask==BLOOM && shape!=0 ? BLOOM : BUD,p.x,p.y,d,rise,0,mask==BLOOM ? PINK : LILAC);
+            } else {
+                stamp(!green && shape==0 && mask.length>7 ? ROUND : mask==BLOOM ? BIRCH : mask,
+                        p.x,p.y,d,rise,0,leaves);
+            }
+            if (green) {
+                if (count>=coverage) break;
+            } else if (woodFraction(wood)<=target+1) break;
+        }
+        // Put flowers on the surface, after filling the canopy, so later leaves can't bury them.
+        if (green && type.name.equals("flowering_azalea")) {
+            int offset=random.nextInt(tips.size());
+            for (int i=0;i<5;i++) {
+                Point p=tips.get((i+offset)%tips.size());
+                stamp(i==4 ? BUD : BLOOM,p.x,p.y,p.x<32 ? -1 : 1,p.y<17 ? 1 : -1,0,LILAC);
+            }
+        }
+        if (green && count<coverage)
+            throw new IllegalStateException(type.name+" "+shape+" "+count+" "+woodFraction(wood));
+        String id=type.name+"_"+(green ? AZALEA_SHAPES[shape] : BRANCH_IDS[shape]);
+        ImageIO.write(pixels,"png",ASSETS.resolve("textures/block/"+id+".png").toFile());
+        Files.writeString(ASSETS.resolve("models/block/"+id+".json"),
+                "{\"textures\":{\"particle\":\"foliagereborn:block/"+id+"\"}}\n");
+        System.out.printf("%s %d pixels %.1f%% bark%n",id,count,woodFraction(wood));
+    }
+
+    private double woodFraction(int[] wood) {
+        int bark=0;
+        for(int y=0;y<64;y++) for(int x=0;x<64;x++) {
+            int rgb=pixels.getRGB(x,y)&0xffffff;
+            for(int color:wood) if(color==rgb) bark++;
+        }
+        return 100.0*bark/count;
+    }
+
+    private static void additions() throws Exception {
+        for (Species type : TYPES) {
+            for (int i=0;i<3;i++) new GenerateSprays(type,20+i).mixed(i,false);
+        }
+        for (String name : new String[]{"azalea","flowering_azalea"}) {
+            var type = new Species(name,0,0,ROUND);
+            for (int i=0;i<5;i++) new GenerateSprays(type,30+i).mixed(i,true);
+            for (int i=0;i<3;i++) new GenerateSprays(type,20+i).mixed(i,false);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length>0 && args[0].equals("--additions")) { additions(); return; }
         for (int i=0; i<BRANCHES.length; i++) new GenerateSprays(TYPES[7],10+i).branch(i);
         if (args.length>0 && args[0].equals("--cherry-branches")) return;
         for (Species type : TYPES) {
             for (int shape=0; shape<SHAPES.length; shape++) new GenerateSprays(type,shape).generate(shape);
         }
+        additions();
     }
 }

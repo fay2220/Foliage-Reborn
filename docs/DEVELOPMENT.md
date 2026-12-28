@@ -2,31 +2,42 @@
 
 ## 🛠️ Compatibility
 
-| Component | Status |
-|---|---|
-| Minecraft Java 1.20.1 | ✅ Supported |
-| Minecraft Java 1.21.1 | Tested on Forge 52.1.0 with Java 21, stock renderer |
-| Forge 47.4.20 | ✅ Tested |
-| Java 17 | ✅ Supported |
-| Embeddium 0.3.31 | ✅ Tested |
-| Oculus 1.8.0 | ✅ Tested |
-| Bliss Shader 2.1.1 | ✅ Tested with v0.3.0 through v0.10.0 |
-| Bliss Shader 2.1.2 | Tested with the v0.2.0 baseline |
-| Oak, Birch and Spruce Leaves | ✅ Supported |
-| Jungle, Acacia, Dark Oak, Mangrove and Cherry Leaves | ✅ Supported |
-| Azalea and Flowering Azalea Leaves | 🚧 Planned |
-| Photon Shader | 📋 Pending testing |
-| Eclipse Shader | 📋 Pending testing |
+Forge and NeoForge v1.3.0 include both leaf sizes in one JAR per target. The earlier compatibility checks below cover the v1.2.2 baseline. Fabric v1.2.2 targets the same two game versions. See [project history](PROJECT_HISTORY.md) for the scope of earlier tests.
 
-The mod modifies client-side rendering. Vanilla block behavior and collision remain unchanged.
+| Minecraft | Loader | Java | Local verification after v1.2.2 |
+|---|---|---|---|
+| 1.20.1 | Forge 47.4.20 build, 47.4.29 client | 17 | Stock terrain binding and ten species. Embeddium 0.3.31 + Oculus 1.8.0 + Bliss Stable bound the pack contact uniforms. |
+| 1.20.1 | NeoForge 47.1.106 | 17 | Stock renderer, synthetic 128 × 128 resource pack, rain and leaf switches |
+| 1.21.1 | Forge 52.1.0 | 21 | Stock terrain binding, rain, disabling Oak, cancel and restore defaults |
+| 1.21.1 | NeoForge 21.1.247 | 21 | Stock terrain binding, rain, disabling Oak, cancel and restore defaults |
+| 1.20.1 | Fabric Loader 0.19.5 | 17 | Local remap, Sodium 0.5.8, Fabric API 0.92.2, eight types and F8 menu, shaders off |
 
-Multiplayer compatibility is intended for vanilla servers, with live server connection testing still pending.
+Fabric v1.2.2 supports all ten leaf types, mixed branches, rain drips and F8 settings. Use JDK 17 with `gradlew.bat -p fabric build -Pmc=1.20.1` or JDK 21 with `gradlew.bat -p fabric build -Pmc=1.21.1`. Both builds use shared leaf geometry and movement. 1.20.1 supports the Sodium 0.5.8 adapter. On 1.21.1 install Fabric API for resource loading and use the stock renderer. Builds are staged under `build/distributions/<minecraft>/<loader>/`.
+
+Bliss, Photon v1.4 and Eclipse Unstable were tested for rain drips on Forge 1.20.1 in v1.1.0. Active Iris packs, 1.21.1 shader packs and live multiplayer remain unverified. All builds are client-only.
+
+### Adding optional leaves
+
+The Forge and NeoForge model events resolve the vanilla list and then call `OptionalLeaves.register`. Add a verified block ID using `LeafSpecies.addOptional(entries, id, style)`. Missing IDs and duplicates are skipped. An alias shares its template's textures, config switch and cache. The block retains its own state and tint provider. Verify that its tint index, leaf tag and rendering match the template. A distinct palette or independent toggle needs its own style. No Biomes O’ Plenty IDs are enabled yet.
+
+### Diagnosing movement
+
+Check `logs/latest.log` after entering a world. The atlas line reports indexed sprays, tile size and maximum probe count. A successful uniform upload logs `Foliage motion OK`. The pack path provides contact only. A missing binding after 200 world ticks produces a warning that clears on a successful bind. The settings header also shows when motion is disabled or the atlas cannot be indexed. A binding confirms shader integration. Inspect motion in game to judge its strength.
+
+The lookup stores two rectangles per integer vector and adapts tile size to the actual atlas on reload. It supports up to 256 distinct moving rectangles with 16-bit texel bounds. Only motion falls back when the atlas exceeds these limits. Motion mixins are optional. Fabric still requires its core terrain, resource, tick and keyboard hooks.
 
 ---
 
 ## 🗺️ Roadmap
 
-### Current build — v1.0.0
+### v1.1.0 through v1.2.2 on Forge and NeoForge
+
+- [x] Drips during rain and for about ten seconds afterwards
+- [x] Azalea and flowering azalea, ten leaf switches and a rain switch
+- [x] Three mixed branches per type with a 20% block roll
+- [x] Paired square corner sprays at full and medium detail
+
+### v1.0.0
 
 - [x] Port the eight species, LOD, contact, wind and settings to Minecraft 1.21.1
 - [x] Add three sparse cherry sprays and six canopy settings
@@ -148,9 +159,9 @@ Multiplayer compatibility is intended for vanilla servers, with live server conn
 - [x] Support biome-based coloring
 - [x] Test with Bliss Shader
 
-### Proposed next phase — complete the vanilla leaf set
+### Next checks
 
-- [ ] Give azalea and flowering azalea distinct shapes and preserve the pink flowers
+- [ ] Verify target IDs, tint and missing-mod fallback before enabling optional aliases
 - [ ] Verify all ten types together at each detail level, with shaders off and with Bliss
 - [ ] Measure frame times and section rebuilds during travel through dense forests
 
@@ -210,6 +221,10 @@ For the tested Windows 1.21.1 build, install Forge 52.1.0 in a Minecraft launche
 
 Run `java tools/GenerateSprays.java` from the project root to regenerate the 24 optional fork, fan and spire sprites plus three cherry branches and their particle models. Use `java tools/GenerateSprays.java --cherry-branches` for only the three branches. This overwrites those files. The build uses the checked-in PNGs directly.
 
+The root `gradle.properties` contains `foliageVersion` and `fabricVersion`. The three Gradle projects and offline port scripts use the corresponding release value. Build Fabric with `gradlew.bat -p fabric build` and JDK 17.
+
+The Forge build and GitHub Actions run `checkMeshes` and `checkPanel`. The headless checks compile the production mesh code with test-only Minecraft adapters. They compare vertex buffers in opposite cache insertion orders for ten styles at three detail levels and check UVs, wall bounds, enclosed geometry, the 32-quad limit and wind lookups. The Oak check projects the 10 × 6 panel onto a binary mask using the shipped alpha cutouts. It checks sky fraction, one-block correlation along both axes and large gaps against the v1.2.2 geometry. Inspect `build/verification/meshCheck/oak.png` on failures. This orthographic fixture excludes camera perspective, mipmaps, lighting and shaders. Compare in-game captures separately.
+
 The build includes `checkLod`, a standalone Java check for section changes, threshold crossings, negative coordinates and teleports. Run it separately with `.\gradlew.bat checkLod` on Windows or `sh gradlew checkLod` on macOS and Linux.
 
 For the fixed 10 × 6 leaf panel comparison, see the [capture settings](PROJECT_HISTORY.md#oak-panel-measurement). Run `java tools/MeasureOak.java` followed by the paths to the shader-free PNGs. The tool uses the JDK alone and is separate from the mod.
@@ -218,6 +233,7 @@ For comparisons, add one JVM argument at a time and restart Minecraft. Remove th
 
 | JVM argument | Effect |
 |---|---|
+| `-Dfoliagereborn.disableWind=true` | Skip built-in wind and contact hooks. Shader packs retain their own wind. |
 | `-Dfoliagereborn.disableLod=true` | Use full detail at every distance and disable LOD rebuild requests. |
 | `-Dfoliagereborn.canopyNormals=true` | Bias normals toward the open side of neighboring foliage and upward. The default retains the v0.5.2 block-local blend. |
 | `-Dfoliagereborn.shallowFold=true` | Change only the outer fold angle from 25° back to 11.7°. |

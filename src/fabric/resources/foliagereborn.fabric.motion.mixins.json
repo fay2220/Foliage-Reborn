@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "package": "dev.foliagereborn.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "EmbeddiumSourceMixin",
+    "EmbeddiumUniformMixin",
+    "LevelMixin",
+    "ProgramMixin",
+    "LeafRainMixin",
+    "ShaderInstanceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

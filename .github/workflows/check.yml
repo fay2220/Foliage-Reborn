@@ -1,0 +1,23 @@
+name: Foliage checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build Forge 1.20.1 and check LOD, contact, sprite lookup and geometry
+        run: sh gradlew --no-daemon build
+      - name: Keep the Oak mask for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oak-underside
+          path: build/verification/meshCheck/oak.png
+          if-no-files-found: ignore

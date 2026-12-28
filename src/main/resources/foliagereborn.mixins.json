@@ -4,6 +4,7 @@
   "package": "dev.foliagereborn.mixin",
   "compatibilityLevel": "JAVA_17",
   "client": [
+    "LeafRainMixin",
     "ProgramMixin",
     "ShaderInstanceMixin",
     "EmbeddiumSourceMixin",

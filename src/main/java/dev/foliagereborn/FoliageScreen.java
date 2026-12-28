@@ -34,12 +34,19 @@ public final class FoliageScreen extends Screen {
     }
 
     private final Screen parent;
-    private boolean canopy;
+    private enum Page { MOTION, CANOPY, LEAVES }
+    private Page page = Page.MOTION;
+
+    private static int reloadDelay;
+
+    static void tickReload() {
+        if (reloadDelay > 0 && --reloadDelay == 0 && FoliageConfig.loaded()) ClientModels.updateShape();
+    }
 
     @SubscribeEvent
     public static void reloaded(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == SPEC) {
-            net.minecraft.client.Minecraft.getInstance().execute(ClientModels::updateShape);
+            net.minecraft.client.Minecraft.getInstance().execute(() -> reloadDelay = 5);
         }
     }
     private static ModConfig clientConfig;
@@ -80,7 +87,7 @@ public final class FoliageScreen extends Screen {
         boolean initial = switches.computeIfAbsent(value, k -> k.get());
         var button = CycleButton.onOffBuilder(initial).create(x, y, 150, 20, label(name),
                 (control, enabled) -> switches.put(value, enabled));
-        button.setTooltip(Tooltip.create(label(name + ".tip")));
+        button.setTooltip(Tooltip.create(label(name.startsWith("leaf.") ? "leaves.tip" : name + ".tip")));
         addRenderableWidget(button);
     }
 
@@ -99,13 +106,21 @@ public final class FoliageScreen extends Screen {
     @Override
     protected void init() {
         int left = width / 2 - 154, right = width / 2 + 4, y = height / 2 - 74;
-        if (canopy) {
+        if (page == Page.LEAVES) {
+            int i = 0;
+            for (var option : LEAVES.entrySet()) {
+                String key = option.getKey().name().toLowerCase(java.util.Locale.ROOT);
+                toggle(i % 2 == 0 ? left : right, y + 24 * (i / 2), "leaf." + key, option.getValue());
+                i++;
+            }
+        } else if (page == Page.CANOPY) {
             slider(left, y + 0, "density", DENSITY, "%");
             slider(right, y + 0, "clustering", CLUSTER, "%");
             slider(left, y + 24, "size", SIZE, "%");
             slider(right, y + 24, "rotation", YAW, "°");
             slider(left, y + 48, "tilt", TILT, "°");
             slider(right, y + 48, "cherryBranches", BRANCHES, "%");
+            toggle(width / 2 - 75, y + 72, "smallCards", SMALL_CARDS);
         } else {
             toggle(left, y, "players", PLAYERS);
             toggle(right, y, "mobs", MOBS);
@@ -113,21 +128,27 @@ public final class FoliageScreen extends Screen {
             slider(right, y + 24, "reach", REACH, "%");
             slider(left, y + 48, "recovery", RECOVERY, " t");
             slider(right, y + 48, "range", RANGE, "");
-            toggle(left, y + 88, "wind", WIND);
-            toggle(right, y + 88, "weather", WEATHER);
-            slider(left, y + 112, "power", POWER, "%");
-            slider(right, y + 112, "distance", DISTANCE, "");
+            toggle(left, y + 72, "wind", WIND);
+            toggle(right, y + 72, "weather", WEATHER);
+            slider(left, y + 96, "power", POWER, "%");
+            slider(right, y + 96, "distance", DISTANCE, "");
+            toggle(width / 2 - 75, y + 120, "rain", RAIN);
         }
-        addRenderableWidget(Button.builder(label(canopy ? "motionPage" : "canopyPage"), b -> {
-            canopy = !canopy;
-            rebuildWidgets();
-        }).bounds(width / 2 - 100, y + 134, 200, 20).build());
-        int bottom = y + 157;
+        for (var tab : Page.values()) {
+            var button = Button.builder(label(tab.name().toLowerCase(java.util.Locale.ROOT) + "Page"), b -> {
+                page = tab;
+                rebuildWidgets();
+            }).bounds(left + tab.ordinal() * 105, y + 146, 98, 20).build();
+            button.active = tab != page;
+            addRenderableWidget(button);
+        }
+        int bottom = y + 170;
         addRenderableWidget(Button.builder(label("reset"), b -> {
             for (var option : new Slider[]{BEND, REACH, RECOVERY, RANGE, POWER, DISTANCE, DENSITY,
                     CLUSTER, SIZE, YAW, TILT, BRANCHES}) numbers.put(option, option.value().getDefault());
-            for (var option : new ForgeConfigSpec.BooleanValue[]{PLAYERS, MOBS, WIND, WEATHER})
+            for (var option : new ForgeConfigSpec.BooleanValue[]{PLAYERS, MOBS, WIND, WEATHER, RAIN, SMALL_CARDS})
                 switches.put(option, option.getDefault());
+            LEAVES.values().forEach(option -> switches.put(option, option.getDefault()));
             rebuildWidgets();
         }).bounds(left, bottom, 98, 20).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose())
@@ -136,6 +157,7 @@ public final class FoliageScreen extends Screen {
             switches.forEach(this::stage);
             numbers.forEach((key, value) -> stage(key.value(), value));
             SPEC.save();
+            reloadDelay = 0;
             ClientModels.updateShape();
             onClose();
         }).bounds(right + 52, bottom, 98, 20).build());
@@ -151,12 +173,20 @@ public final class FoliageScreen extends Screen {
         ClientPlatform.background(this, graphics, mouseX, mouseY, partial);
         super.render(graphics, mouseX, mouseY, partial);
         int y = height / 2 - 74;
-        graphics.drawCenteredString(font, title, width / 2, y - 37, 0xffffff);
-        graphics.drawCenteredString(font, label(canopy ? "canopy" : "touch"), width / 2, y - 14, 0xb0e28d);
-        if (!canopy) graphics.drawCenteredString(font, label("air"), width / 2, y + 74, 0xb0e28d);
-        if (canopy) {
-            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 83, 0xbbbbbb);
-            graphics.drawCenteredString(font, label("pack"), width / 2, y + 101, 0xbbbbbb);
+        String warning = WindShader.warning();
+        graphics.drawCenteredString(font, warning == null ? title : label(warning),
+                width / 2, y - 37, warning == null ? 0xffffff : 0xffbb66);
+        graphics.drawCenteredString(font, label(switch (page) {
+            case MOTION -> "touch";
+            case CANOPY -> "canopy";
+            case LEAVES -> "leaves";
+        }), width / 2, y - 14, 0xb0e28d);
+        if (page == Page.LEAVES) {
+            graphics.drawCenteredString(font, label("leaves.hint"), width / 2, y + 125, 0xbbbbbb);
+        }
+        if (page == Page.CANOPY) {
+            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 99, 0xbbbbbb);
+            graphics.drawCenteredString(font, label("pack"), width / 2, y + 116, 0xbbbbbb);
         }
     }
 }

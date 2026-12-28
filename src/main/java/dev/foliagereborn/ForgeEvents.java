@@ -16,8 +16,11 @@ public final class ForgeEvents {
         while (FoliageScreen.OPEN.consumeClick()) {
             if (mc.level != null && mc.screen == null) mc.setScreen(new FoliageScreen(null));
         }
+        FoliageScreen.tickReload();
+        WindShader.checkBinding();
         ClientContacts.tick();
         ClientLod.tick();
+        RainDrips.tick();
     }
 
     @SubscribeEvent
