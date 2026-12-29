@@ -18,6 +18,8 @@ def prepare(destination):
                     .replace("import net.neoforged.fml.common.Mod;",
                              "import net.neoforged.fml.common.Mod;\nimport net.neoforged.fml.common.EventBusSubscriber;")
                     .replace("Mod.EventBusSubscriber", "EventBusSubscriber"))
+            if file.name == "ClientPlatform.java":
+                text = text.replace("boolean BOP = true", "boolean BOP = false")
             if file.name == "FoliageReborn.java":
                 text = text.replace("import net.neoforged.fml.ModLoadingContext;", "import net.neoforged.fml.ModContainer;")
                 text = text.replace("public FoliageReborn()", "public FoliageReborn(ModContainer container)")

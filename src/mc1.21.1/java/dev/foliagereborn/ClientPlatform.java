@@ -7,6 +7,8 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 
 final class ClientPlatform {
+    static final boolean BOP = true;
+
     static ModelResourceLocation model(ResourceLocation id) {
         return new ModelResourceLocation(id, "standalone");
     }

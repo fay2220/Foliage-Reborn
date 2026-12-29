@@ -18,7 +18,11 @@ Bliss, Photon v1.4 and Eclipse Unstable were tested for rain drips on Forge 1.20
 
 ### Adding optional leaves
 
-The Forge and NeoForge model events resolve the vanilla list and then call `OptionalLeaves.register`. Add a verified block ID using `LeafSpecies.addOptional(entries, id, style)`. Missing IDs and duplicates are skipped. An alias shares its template's textures, config switch and cache. The block retains its own state and tint provider. Verify that its tint index, leaf tag and rendering match the template. A distinct palette or independent toggle needs its own style. No Biomes O’ Plenty IDs are enabled yet.
+Forge 1.20.1 and 1.21.1 resolve BOP blocks during model registration. Forge 1.21.11, 26.2 and 26.3 resolve them after block registration and bake from the block atlas. Both paths use `OptionalLeaves.register` and skip unrecognized IDs. Origin and Origin Oak share the same textures and setting. Bramble uses a different block class and keeps its original appearance.
+
+Edit the shared `SprigMeshes.Bop` catalog, matching translations, and `tools/GenerateBopSprays.java` to extend the integration. The 26.3 Pink, Magenta and Purple Maple textures have their own palettes. See the [BOP compatibility matrix](../README.md#biomes-o-plenty-on-forge) for matching BOP, GlitchCore and TerraBlender builds.
+
+For Forge 1.21.1, use `gradlew.bat -Pmc=1.21.1 build` or `tools/BuildForge121.ps1` with Java 21 and a Forge 52.1.0 client installation. For the three newer Forge targets, run `python tools/BuildModernForge.py 1.21.11 26.2 26.3` with the corresponding client and Java 25 build tools available. Each build stages its JAR in `build/distributions/<game>/forge`.
 
 ### Diagnosing movement
 

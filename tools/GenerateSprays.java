@@ -9,10 +9,10 @@ import javax.imageio.ImageIO;
 class GenerateSprays {
     private static final Path ASSETS = Path.of("src/main/resources/assets/foliagereborn");
     private static final String[] SHAPES = {"fork", "fan", "spire"};
-    private static final String[] BIRCH = {
+    static final String[] BIRCH = {
         ".....4.", "...4433", "..43332", ".443322", "432212.", "33312..", "2212...", "11....."
     };
-    private static final String[] LOBED = {
+    static final String[] LOBED = {
         "....443.", "..443332", "...4322.", ".443322.", "3432221.", ".33221..", "2221....", "11......"
     };
     static final String[] JUNGLE = {
@@ -50,7 +50,7 @@ class GenerateSprays {
     };
 
     // Each path starts on an existing branch. Keep the base near the center of the bottom edge.
-    private static final int[][][] PATHS = {
+    static final int[][][] PATHS = {
         {
             {31,59, 32,46, 21,32, 18,14}, {32,46, 43,33, 46,12},
             {21,32, 11,24}, {43,33, 52,27}, {18,14, 24,10},
@@ -184,7 +184,7 @@ class GenerateSprays {
     private static final int[] BARK = {0x271620,0x301d29,0x3b232d,0x462c39,0x543543};
     private static final int[] LEAVES = {0,0x39442c,0x526038,0x727940,0x99a457};
     private static final String[] BRANCHES = {"bough","arch","twig"};
-    private static final int[][][] WOOD = {
+    static final int[][][] WOOD = {
         {{31,62, 29,46, 19,34, 16,18}, {29,46, 43,32, 48,16},
          {19,34, 9,28}, {16,18, 26,10}, {43,32, 55,29}, {29,46, 42,50}, {43,32, 35,22}},
         {{31,62, 35,42, 28,29, 15,25, 8,34}, {35,42, 49,35, 55,44},

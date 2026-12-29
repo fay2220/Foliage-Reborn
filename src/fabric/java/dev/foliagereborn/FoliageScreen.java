@@ -70,7 +70,8 @@ public final class FoliageScreen extends Screen {
             slider(right, y + 24, "rotation", YAW, "°");
             slider(left, y + 48, "tilt", TILT, "°");
             slider(right, y + 48, "cherryBranches", BRANCHES, "%");
-            toggle(width / 2 - 75, y + 72, "smallCards", SMALL_CARDS);
+            toggle(left, y + 72, "smallCards", SMALL_CARDS);
+            slider(right, y + 72, "branchChance", BRANCH_CHANCE, "%");
         } else {
             toggle(left, y, "players", PLAYERS);
             toggle(right, y, "mobs", MOBS);
@@ -95,7 +96,7 @@ public final class FoliageScreen extends Screen {
         int bottom = y + 170;
         addRenderableWidget(Button.builder(label("reset"), b -> {
             for (var option : new Slider[]{BEND, REACH, RECOVERY, RANGE, POWER, DISTANCE, DENSITY,
-                    CLUSTER, SIZE, YAW, TILT, BRANCHES}) numbers.put(option, option.getDefault());
+                    CLUSTER, SIZE, YAW, TILT, BRANCHES, BRANCH_CHANCE}) numbers.put(option, option.getDefault());
             for (var option : new Toggle[]{PLAYERS, MOBS, WIND, WEATHER, RAIN, SMALL_CARDS})
                 switches.put(option, option.getDefault());
             LEAVES.values().forEach(option -> switches.put(option, true));

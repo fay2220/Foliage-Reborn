@@ -1,0 +1,7 @@
+Biomes O' Plenty compatibility for Minecraft 1.20.1 Forge
+
+Biomes O' Plenty by Glitchfiend. Leaf and bark colors referenced with
+Forstride's permission for Biomes O' Plenty compatibility.
+
+The layered sprites were drawn for Foliage Reborn using its own pixel masks
+and branch layouts. The original BOP textures and mod are not bundled.

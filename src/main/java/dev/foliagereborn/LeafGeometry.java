@@ -6,12 +6,14 @@ import java.util.function.Predicate;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 final class LeafGeometry {
     private static final Direction[] FACES = Direction.values();
@@ -32,7 +34,7 @@ final class LeafGeometry {
             if (neighbor.is(BlockTags.LEAVES)) leafMask |= 1 << face.ordinal();
             if (overlap.contains(neighbor.getBlock()) && enabled.test(neighbor.getBlock())) continue;
             if (face == Direction.DOWN) openBelow = neighbor.isAir();
-            if (neighbor.is(BlockTags.LOGS)) {
+            if (neighbor.is(BlockTags.LOGS) || (meshes.bop == SprigMeshes.Bop.NULL && isNullTrunk(neighbor))) {
                 logs |= 1 << face.ordinal();
                 if (neighbor.hasProperty(RotatedPillarBlock.AXIS)
                         && neighbor.getValue(RotatedPillarBlock.AXIS) != face.getAxis()) {
@@ -52,7 +54,7 @@ final class LeafGeometry {
         int edges = 0;
         Direction corner = null;
         int joins = 0;
-        boolean spruceTip = logs == DOWN && walls == DOWN && state.is(Blocks.SPRUCE_LEAVES);
+        boolean spruceTip = logs == DOWN && walls == DOWN && (state.is(Blocks.SPRUCE_LEAVES) || meshes.coniferTip());
         if (Integer.bitCount(logs) == 1 && (!snowAbove || spruceTip || wood != null)) {
             var log = FACES[Integer.numberOfTrailingZeros(logs)];
             for (var face : FACES) {
@@ -82,8 +84,17 @@ final class LeafGeometry {
                 else if (!snowAbove) edges |= bit;
             }
         }
+        boolean mossy = meshes.bop == SprigMeshes.Bop.WILLOW
+                && state.getBlock().getStateDefinition().getProperty("mossy") instanceof BooleanProperty property
+                && state.getValue(property);
         return meshes.get(pos.getX(), pos.getY(), pos.getZ(), walls, leafMask, snowAbove,
-                openBelow, logs, drapes, edges, bark, joins, corner, ClientLod.detail(pos));
+                openBelow, logs, drapes, edges, bark, joins, corner, ClientLod.detail(pos), mossy);
+    }
+
+    // BOP's null_tree uses null_block as its trunk. It does not carry the logs tag.
+    private static boolean isNullTrunk(BlockState state) {
+        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return id != null && id.getNamespace().equals("biomesoplenty") && id.getPath().equals("null_block");
     }
 
     private LeafGeometry() {}

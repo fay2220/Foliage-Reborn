@@ -14,7 +14,7 @@ import net.minecraft.core.Direction;
 import static net.minecraft.client.renderer.texture.TextureAtlasSprite.load;
 
 public final class MeshChecks {
-    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, false);
+    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, false);
 
     private static SprigMeshes meshes(SprigMeshes.Style style) throws IOException {
         String type = style.name().toLowerCase(Locale.ROOT) + "_";
@@ -139,7 +139,7 @@ public final class MeshChecks {
         }
     }
 
-    private static final FoliageConfig.Shape SMALL = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, true);
+    private static final FoliageConfig.Shape SMALL = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, true);
 
     private static float length(BakedQuad q, int offset) {
         float sum = 0;
@@ -219,8 +219,111 @@ public final class MeshChecks {
         }
     }
 
+    private static SprigMeshes bopMeshes(SprigMeshes.Bop tree, FoliageConfig.Shape shape) throws IOException {
+        String id = "bop/" + tree.key + "_";
+        return new SprigMeshes(tree.family, load(id + "crown"),
+                List.of(load(id + "leaf"), load(id + "fork"), load(id + "fan"), load(id + "spire")),
+                List.of(load(id + "branch_80"), load(id + "branch_50"), load(id + "branch_20")), shape, tree);
+    }
+
+    private static String branchAt(SprigMeshes mesh, int i, LodGrid.Detail detail) {
+        var quads = mesh.get(i - 256, -49, 15, 0, i % 2 == 0 ? 63 : 0, false, true,
+                0, 0, 0, 0, 0, null, detail);
+        String result = null;
+        for (var quad : quads) {
+            String id = quad.sprite().name();
+            if (!id.contains("_branch_")) continue;
+            if (result != null && !result.equals(id)) throw new AssertionError("More than one branch variant");
+            result = id;
+        }
+        return result;
+    }
+
+    private static void checkChance(SprigMeshes original, boolean small) {
+        String[] previous = new String[512];
+        for (int percent : new int[]{0, 20, 37, 100}) {
+            var mesh = original.withShape(new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, percent, small));
+            int selected = 0;
+            for (int i = 0; i < previous.length; i++) {
+                String id = branchAt(mesh, i, LodGrid.Detail.FULL);
+                if (id != null) selected++;
+                if (previous[i] != null && !previous[i].equals(id))
+                    throw new AssertionError("Increasing branch chance moved or replaced a twig");
+                for (var detail : LodGrid.Detail.values()) {
+                    if (!java.util.Objects.equals(id, branchAt(mesh, i, detail)))
+                        throw new AssertionError("Branch changed with distance");
+                }
+                previous[i] = id;
+            }
+            if (percent == 0 && selected != 0 || percent == 100 && selected != previous.length
+                    || Math.abs(100f * selected / previous.length - percent) > 8)
+                throw new AssertionError("Branch chance " + percent + "% selected " + selected);
+        }
+    }
+
+    private static void checkWillow(SprigMeshes mesh) {
+        boolean seen = false;
+        for (int i = 0; i < 128; i++) {
+            var plain = mesh.get(i, 70, 5, 0, 0, false, true, 0, 0, 0, 0, 0, null, LodGrid.Detail.FULL);
+            var mossy = mesh.get(i, 70, 5, 0, 0, false, true, 0, 0, 0, 0, 0, null, LodGrid.Detail.FULL, true);
+            if (plain.size() != mossy.size()) throw new AssertionError("Moss changed geometry count");
+            for (int j = 0; j < plain.size(); j++) {
+                var q = plain.get(j);
+                if (q.sprite().name().endsWith("willow_fan")) {
+                    seen = true;
+                    if (q.tint() != 0 || mossy.get(j).tint() != -1) throw new AssertionError("Moss tint collision");
+                } else if (q.tint() != mossy.get(j).tint()) throw new AssertionError("Moss on wrong spray");
+            }
+        }
+        if (!seen) throw new AssertionError("Missing willow fan");
+    }
+
+    private static void checkBop() throws IOException {
+        for (var tree : SprigMeshes.Bop.values()) {
+            var original = bopMeshes(tree, DEFAULT);
+            var other = bopMeshes(tree, SMALL);
+            checkChance(original, true);
+            if (tree == SprigMeshes.Bop.WILLOW) checkWillow(original);
+            if (original.withShape(SMALL) != original) throw new AssertionError("Small mode leaked into BOP");
+            barkChecks(original, other);
+            var counts = new java.util.TreeMap<String, Integer>();
+            var used = new java.util.HashSet<String>();
+            for (var detail : LodGrid.Detail.values()) {
+                for (int i=0; i<1024; i++) check(sample(original, i, detail), sample(other, i, detail), i);
+            }
+            for (int i=0; i<8192; i++) {
+                var quads = original.get(i-4096, 70, 16, 0, 0, false, true,
+                        0, 0, 0, 0, 0, null, LodGrid.Detail.FULL);
+                String branch = null;
+                for (var q : quads) {
+                    String id = q.sprite().name();
+                    if (!id.startsWith("bop/" + tree.key + "_")) throw new AssertionError(id);
+                    used.add(id);
+                    boolean wood = id.contains("_branch_");
+                    if (wood) {
+                        if (branch != null && !branch.equals(id)) throw new AssertionError("Multiple branches");
+                        branch = id;
+                    }
+                    boolean tinted = !wood && switch (tree) {
+                        case RAINBOW_BIRCH, PINE, MAHOGANY, PALM, WILLOW -> true;
+                        case FLOWERING_OAK -> id.endsWith("_leaf") || id.endsWith("_crown");
+                        default -> false;
+                    };
+                    if (q.tint() != (tinted ? 0 : -1)) throw new AssertionError("Tint " + id);
+                }
+                if (branch != null) counts.merge(branch, 1, Integer::sum);
+            }
+            if (used.size() != 8 || counts.size() != 3) throw new AssertionError(used);
+            for (int count : counts.values()) {
+                if (Math.abs(count / 8192.0 - 0.20 / 3) > 0.012) throw new AssertionError(counts);
+            }
+            System.out.println("BOP branch counts / 8192 " + counts);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         WindChecks.run();
+        checkBop();
         long[][] totals = new long[3][3];
         // Fingerprint the original ordered streams, including sprite, tint, face and every vertex word.
         var crc = new java.util.zip.CRC32();
@@ -229,6 +332,8 @@ public final class MeshChecks {
         for (var style : SprigMeshes.Style.values()) {
             var forward = meshes(style);
             var reverse = meshes(style);
+            checkChance(forward, false);
+            checkChance(reverse, true);
             barkChecks(forward, reverse);
             smallChecks(forward, reverse, totals);
             var details = LodGrid.Detail.values();

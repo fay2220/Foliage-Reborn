@@ -6,6 +6,8 @@ out = Path(sys.argv[1])
 for folder in ("src/main/java", "src/mc1.20.1/java"):
     for file in (root / folder).rglob("*.java"):
         text = file.read_text(encoding="utf-8")
+        if file.name == "ClientPlatform.java":
+            text = text.replace("boolean BOP = true;", "boolean BOP = false;")
         if file.name == "FoliageScreen.java":
             text = text.replace("ConfigScreenFactory(FoliageScreen::new)",
                                 "ConfigScreenFactory((mc, parent) -> new FoliageScreen(parent))")

@@ -33,7 +33,7 @@ public final class ClientModels {
     private static Set<Block> disabledLeaves() {
         var result = new HashSet<Block>();
         for (var species : entries) {
-            if (!FoliageConfig.LEAVES.get(species.style()).get()) result.add(species.block());
+            if (!FoliageConfig.enabled(species)) result.add(species.block());
         }
         return Set.copyOf(result);
     }
@@ -79,9 +79,7 @@ public final class ClientModels {
         var registered = new ArrayList<>(LeafSpecies.vanilla(true));
         OptionalLeaves.register(registered);
         entries = List.copyOf(registered);
-        var styles = new HashSet<SprigMeshes.Style>();
         for (var species : entries) {
-            if (!styles.add(species.style())) continue;
             event.register(ClientPlatform.model(species.spray()));
             event.register(ClientPlatform.model(species.crown()));
             species.extras().forEach(id -> event.register(ClientPlatform.model(id)));
@@ -95,13 +93,8 @@ public final class ClientModels {
         var models = event.getModels();
         var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
-        var templates = new java.util.EnumMap<SprigMeshes.Style, MeshSource>(SprigMeshes.Style.class);
+        var available = java.util.EnumSet.noneOf(SprigMeshes.Bop.class);
         for (var species : entries) {
-            var existing = templates.get(species.style());
-            if (existing != null) {
-                active.put(species.block(), existing);
-                continue;
-            }
             var spray = sprite(models.get(ClientPlatform.model(species.spray())));
             var crown = sprite(models.get(ClientPlatform.model(species.crown())));
             if (spray == null || crown == null) {
@@ -119,8 +112,16 @@ public final class ClientModels {
                 var branch = sprite(models.get(ClientPlatform.model(id)));
                 if (branch != null) branches.add(branch);
             }
-            var source = new MeshSource(new SprigMeshes(species.style(), crown, outer, branches, FoliageConfig.Shape.read()));
-            templates.put(species.style(), source);
+            if (species.bop() != null) {
+                // Colored and biome-tinted slots must stay in their authored order.
+                if (outer.size() != 4 || branches.size() != 3) {
+                    LOG.warn("Incomplete BOP sprites for {}, retaining original models", species.block());
+                    continue;
+                }
+                available.add(species.bop());
+            }
+            var source = new MeshSource(new SprigMeshes(species.style(), crown, outer, branches,
+                    FoliageConfig.Shape.read(), species.bop()));
             active.put(species.block(), source);
             sprays.addAll(branches);
             sprays.addAll(outer);
@@ -128,6 +129,7 @@ public final class ClientModels {
         // Exclude the crown sprites used at the bark, under snow and on spruce drapes.
         WindShader.setSprites(sprays);
         sources = Map.copyOf(active);
+        FoliageConfig.availableBop = Set.copyOf(available);
         // Keep v0.7.1 wall masks for existing leaves, even in mixed builds.
         // Let the new foliage reach across the seam from its own side.
         var supported = Set.copyOf(active.keySet());

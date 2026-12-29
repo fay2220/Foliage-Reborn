@@ -34,8 +34,10 @@ public final class FoliageScreen extends Screen {
     }
 
     private final Screen parent;
-    private enum Page { MOTION, CANOPY, LEAVES }
+    private enum Page { MOTION, CANOPY, LEAVES, BOP_LEAVES }
     private Page page = Page.MOTION;
+    private static final int BOP_PER_PAGE = 7;
+    private int bopPage, bopPages;
 
     private static int reloadDelay;
 
@@ -103,10 +105,39 @@ public final class FoliageScreen extends Screen {
         addRenderableWidget(control);
     }
 
+    private void bopNavigation(int x, int y, int step) {
+        int target = bopPage + step;
+        var button = Button.builder(label(step < 0 ? "bop.previous" : "bop.next"), b -> {
+            bopPage = target;
+            rebuildWidgets();
+        }).bounds(x, y, 70, 20).build();
+        button.active = target >= 0 && target < bopPages;
+        addRenderableWidget(button);
+    }
+
     @Override
     protected void init() {
         int left = width / 2 - 154, right = width / 2 + 4, y = height / 2 - 74;
-        if (page == Page.LEAVES) {
+        var trees = FoliageConfig.availableBop;
+        if (trees.isEmpty() && page == Page.BOP_LEAVES) page = Page.LEAVES;
+        if (page == Page.BOP_LEAVES) {
+            toggle(width / 2 - 75, y, "bop", BOP);
+            // Filter in enum order before paging so absent IDs never leave empty slots.
+            var visible = BOP_LEAVES.keySet().stream().filter(trees::contains).toList();
+            bopPages = (visible.size() + BOP_PER_PAGE - 1) / BOP_PER_PAGE;
+            bopPage = Math.min(bopPage, bopPages - 1);
+            if (bopPages > 1) {
+                bopNavigation(left, y, -1);
+                bopNavigation(right + 80, y, 1);
+            }
+            int start = bopPage * BOP_PER_PAGE;
+            int count = Math.min(BOP_PER_PAGE, visible.size() - start);
+            for (int i = 0; i < count; i++) {
+                var tree = visible.get(start + i);
+                int x = i % 2 == 1 ? right : i + 1 == count ? width / 2 - 75 : left;
+                toggle(x, y + 28 + 24 * (i / 2), "leaf.bop." + tree.key, BOP_LEAVES.get(tree));
+            }
+        } else if (page == Page.LEAVES) {
             int i = 0;
             for (var option : LEAVES.entrySet()) {
                 String key = option.getKey().name().toLowerCase(java.util.Locale.ROOT);
@@ -120,7 +151,8 @@ public final class FoliageScreen extends Screen {
             slider(right, y + 24, "rotation", YAW, "°");
             slider(left, y + 48, "tilt", TILT, "°");
             slider(right, y + 48, "cherryBranches", BRANCHES, "%");
-            toggle(width / 2 - 75, y + 72, "smallCards", SMALL_CARDS);
+            toggle(left, y + 72, "smallCards", SMALL_CARDS);
+            slider(right, y + 72, "branchChance", BRANCH_CHANCE, "%");
         } else {
             toggle(left, y, "players", PLAYERS);
             toggle(right, y, "mobs", MOBS);
@@ -135,20 +167,24 @@ public final class FoliageScreen extends Screen {
             toggle(width / 2 - 75, y + 120, "rain", RAIN);
         }
         for (var tab : Page.values()) {
-            var button = Button.builder(label(tab.name().toLowerCase(java.util.Locale.ROOT) + "Page"), b -> {
+            if (tab == Page.BOP_LEAVES && trees.isEmpty()) continue;
+            String name = tab == Page.BOP_LEAVES ? "bopPage" : tab.name().toLowerCase(java.util.Locale.ROOT) + "Page";
+            var button = Button.builder(label(name), b -> {
                 page = tab;
                 rebuildWidgets();
-            }).bounds(left + tab.ordinal() * 105, y + 146, 98, 20).build();
+            }).bounds(left + tab.ordinal() * (trees.isEmpty() ? 105 : 78), y + 146, trees.isEmpty() ? 98 : 74, 20).build();
             button.active = tab != page;
             addRenderableWidget(button);
         }
         int bottom = y + 170;
         addRenderableWidget(Button.builder(label("reset"), b -> {
             for (var option : new Slider[]{BEND, REACH, RECOVERY, RANGE, POWER, DISTANCE, DENSITY,
-                    CLUSTER, SIZE, YAW, TILT, BRANCHES}) numbers.put(option, option.value().getDefault());
+                    CLUSTER, SIZE, YAW, TILT, BRANCHES, BRANCH_CHANCE}) numbers.put(option, option.value().getDefault());
             for (var option : new ForgeConfigSpec.BooleanValue[]{PLAYERS, MOBS, WIND, WEATHER, RAIN, SMALL_CARDS})
                 switches.put(option, option.getDefault());
             LEAVES.values().forEach(option -> switches.put(option, option.getDefault()));
+            if (BOP != null) switches.put(BOP, BOP.getDefault());
+            BOP_LEAVES.values().forEach(option -> switches.put(option, option.getDefault()));
             rebuildWidgets();
         }).bounds(left, bottom, 98, 20).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose())
@@ -176,11 +212,18 @@ public final class FoliageScreen extends Screen {
         String warning = WindShader.warning();
         graphics.drawCenteredString(font, warning == null ? title : label(warning),
                 width / 2, y - 37, warning == null ? 0xffffff : 0xffbb66);
-        graphics.drawCenteredString(font, label(switch (page) {
+        var heading = label(switch (page) {
             case MOTION -> "touch";
             case CANOPY -> "canopy";
             case LEAVES -> "leaves";
-        }), width / 2, y - 14, 0xb0e28d);
+            case BOP_LEAVES -> "bopTitle";
+        });
+        if (page == Page.BOP_LEAVES && bopPages > 1)
+            heading = heading.copy().append("  " + (bopPage + 1) + " / " + bopPages);
+        graphics.drawCenteredString(font, heading, width / 2, y - 14, 0xb0e28d);
+        if (page == Page.BOP_LEAVES) {
+            graphics.drawCenteredString(font, label("bop.hint"), width / 2, y + 125, 0xbbbbbb);
+        }
         if (page == Page.LEAVES) {
             graphics.drawCenteredString(font, label("leaves.hint"), width / 2, y + 125, 0xbbbbbb);
         }

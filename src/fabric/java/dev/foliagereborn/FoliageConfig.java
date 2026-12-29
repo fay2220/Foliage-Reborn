@@ -58,6 +58,7 @@ final class FoliageConfig {
     static final Slider YAW = new Slider("rotation", 0, -180, 180, 5);
     static final Slider TILT = new Slider("tilt", 0, -30, 30, 1);
     static final Slider BRANCHES = new Slider("cherryBranches", 65, 0, 100, 5);
+    static final Slider BRANCH_CHANCE = new Slider("branchChance", 20, 0, 100, 1);
 
     static final Toggle RAIN = new Toggle("rainDrips", true);
     static final java.util.EnumMap<SprigMeshes.Style, Toggle> LEAVES = new java.util.EnumMap<>(SprigMeshes.Style.class);
@@ -65,9 +66,9 @@ final class FoliageConfig {
         for (var style : SprigMeshes.Style.values()) LEAVES.put(style, new Toggle("leaf." + style.name().toLowerCase(java.util.Locale.ROOT), true));
     }
 
-    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, boolean smallCards) {
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, int branchChance, boolean smallCards) {
         static Shape read() {
-            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(),
+            return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(), BRANCH_CHANCE.get(),
                     Boolean.parseBoolean(System.getProperty("foliagereborn.smallCards", Boolean.toString(SMALL_CARDS.get()))));
         }
     }
