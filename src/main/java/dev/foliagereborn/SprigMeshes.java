@@ -25,7 +25,46 @@ final class SprigMeshes {
         }
     }
 
-    static final float CARD_SCALE = 0.60f;
+    // Optional species share an existing fold family, never its textures or cache.
+    enum Bop {
+        ORIGIN(Style.OAK, 0xa002adc3f58d7b19L),
+        FLOWERING_OAK(Style.OAK, 0xb1963d51771590f1L),
+        CYPRESS(Style.SPRUCE, 0xc7b347809c476fa5L),
+        SNOWBLOSSOM(Style.CHERRY, 0xd08a9d9ce1508732L),
+        RAINBOW_BIRCH(Style.BIRCH, 0xe9929e1c4ea5a221L),
+        FIR(Style.SPRUCE, 0xff7b2552e3a1d746L),
+        PINE(Style.SPRUCE, 0x7c249d5a1e536183L),
+        RED_MAPLE(Style.OAK, 0xb7af64d9a29d1683L),
+        ORANGE_MAPLE(Style.OAK, 0x10a84f539bef6725L),
+        YELLOW_MAPLE(Style.OAK, 0x944a2c5be80375dfL),
+        REDWOOD(Style.SPRUCE, 0x67d384e9b8a2605bL),
+        MAHOGANY(Style.JUNGLE, 0x25bfa773e0589cb4L),
+        JACARANDA(Style.CHERRY, 0x7bcb8402afb17539L),
+        PALM(Style.JUNGLE, 0xcbea57d62f4c9301L),
+        WILLOW(Style.MANGROVE, 0xdfe29b184ac7f501L),
+        DEAD(Style.BIRCH, 0x64e283dce91b7a05L),
+        MAGIC(Style.OAK, 0x1ea4b9756cf08d2bL),
+        UMBRAN(Style.DARK_OAK, 0x8a425c119e67bd03L),
+        HELLBARK(Style.ACACIA, 0xe3ab7dc09f164258L),
+        EMPYREAL(Style.CHERRY, 0x38c649d2f517ab0eL),
+        NULL(Style.OAK, 0x976f0dc83ea254b1L),
+        PINK_MAPLE(Style.OAK, 0x6dc7dbf22019a5ceL),
+        MAGENTA_MAPLE(Style.OAK, 0x3f259b612b0ecad7L),
+        PURPLE_MAPLE(Style.OAK, 0xc84f0a37b652d19eL);
+
+        final Style family;
+        final long salt;
+        final String key = name().toLowerCase(java.util.Locale.ROOT);
+
+        Bop(Style family, long salt) {
+            this.family = family;
+            this.salt = salt;
+        }
+    }
+
+    // Each immutable mesh owns its panel cache, so the size needs no packed key bits.
+    private final float cardScale;
+    private final float supportScale;
     // The old corner already contains two independent cards. Budget per original
     // card, counting both windings and charging a second pair for each fold.
     static final float FULL_MULTIPLIER = 1.5f;
@@ -51,11 +90,12 @@ final class SprigMeshes {
             ? SHALLOW : (float) Math.toRadians(25);
     private static final Direction[] FACES = Direction.values();
     private final Style style;
+    final Bop bop;
     private final TextureAtlasSprite crown;
     // Nine horizontal exposure directions at most, including the balanced case.
     // The optional field estimates the local canopy axis from existing neighbor reads.
-    private record Lighting(int shade, int x, int z, int petal) {
-        static Lighting of(int leafMask, int logs) {
+    private record Lighting(int shade, int x, int z, int petal, boolean mossy) {
+        static Lighting of(int leafMask, int logs, boolean mossy) {
             int x = 0, z = 0;
             if (CANOPY_NORMALS) {
                 for (var side : FACES) {
@@ -65,7 +105,7 @@ final class SprigMeshes {
                     }
                 }
             }
-            return new Lighting(Integer.bitCount(leafMask) / 2, x, z, 0);
+            return new Lighting(Integer.bitCount(leafMask) / 2, x, z, 0, mossy);
         }
 
         int key() {
@@ -91,7 +131,7 @@ final class SprigMeshes {
     private final List<TextureAtlasSprite> outer;
     private final List<TextureAtlasSprite> branches;
     private static final int BRANCH_START = 8;
-    private static final float BRANCH_CHANCE = 0.20f;
+    private final float branchChance;
     // Bound the cross product of shape, texture and uncommon wall masks per atlas and species.
     private final ConcurrentMap<Long, List<BakedQuad>> panels = CacheBuilder.newBuilder()
             .maximumSize(16384).<Long, List<BakedQuad>>build().asMap();
@@ -100,7 +140,15 @@ final class SprigMeshes {
     private final FoliageConfig.Shape shape;
 
     SprigMeshes withShape(FoliageConfig.Shape updated) {
-        return shape.equals(updated) ? this : new SprigMeshes(style, crown, outer, branches, updated);
+        updated = forSpecies(bop, updated);
+        return shape.equals(updated) ? this : new SprigMeshes(style, crown, outer, branches, updated, bop);
+    }
+
+    private static FoliageConfig.Shape forSpecies(Bop bop, FoliageConfig.Shape shape) {
+        if (shape.leafSize() == shape.bopSize()) return shape;
+        int size = bop == null ? shape.leafSize() : shape.bopSize();
+        return new FoliageConfig.Shape(shape.density(), shape.clustering(), shape.size(),
+                shape.rotation(), shape.tilt(), shape.branches(), shape.branchChance(), size, size);
     }
 
     SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer, FoliageConfig.Shape shape) {
@@ -109,7 +157,17 @@ final class SprigMeshes {
 
     SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer,
                 List<TextureAtlasSprite> branches, FoliageConfig.Shape shape) {
-        this.shape = shape;
+        this(style, crown, outer, branches, shape, null);
+    }
+
+    SprigMeshes(Style style, TextureAtlasSprite crown, List<TextureAtlasSprite> outer,
+                List<TextureAtlasSprite> branches, FoliageConfig.Shape shape, Bop bop) {
+        this.bop = bop;
+        this.shape = forSpecies(bop, shape);
+        cardScale = this.shape.leafSize() / 100f;
+        // Keep the tested minimum reach at trunk joins, drapes and snow supports.
+        supportScale = Math.max(LeafSize.LEGACY_SMALL / 100f, cardScale);
+        branchChance = this.shape.branchChance() / 100f;
         this.branches = List.copyOf(branches);
         this.style = style;
         this.outer = List.copyOf(outer);
@@ -124,15 +182,26 @@ final class SprigMeshes {
         return preview;
     }
 
+    boolean coniferTip() {
+        return bop != null && style == Style.SPRUCE;
+    }
+
     List<BakedQuad> get(int x, int y, int z, int walls, int leafMask, boolean snowAbove,
                         boolean openBelow, int logs, int drapes, int edges, int bark, int joins,
                         Direction corner, LodGrid.Detail detail) {
-        long position = positionKey(x, y, z) ^ style.salt;
+        return get(x, y, z, walls, leafMask, snowAbove, openBelow, logs, drapes, edges, bark,
+                joins, corner, detail, false);
+    }
+
+    List<BakedQuad> get(int x, int y, int z, int walls, int leafMask, boolean snowAbove,
+                        boolean openBelow, int logs, int drapes, int edges, int bark, int joins,
+                        Direction corner, LodGrid.Detail detail, boolean mossy) {
+        long position = positionKey(x, y, z) ^ (bop == null ? style.salt : bop.salt);
         // Opposite parity for all six face neighbours, including negative coordinates.
-        int layout = shape.smallCards() ? 2 * (1 + detail.ordinal()) + ((x ^ y ^ z) & 1) : 0;
+        int layout = cardScale < 1 ? 2 * (1 + detail.ordinal()) + ((x ^ y ^ z) & 1) : 0;
         int snowVariant = variant(position, SNOW);
         if (snowAbove && snowVariant < 6) walls |= UP;
-        var lighting = Lighting.of(leafMask, logs);
+        var lighting = Lighting.of(leafMask, logs, mossy);
         boolean enclosed = leafMask == 63;
         var result = new ArrayList<BakedQuad>(enclosed ? 8 : 32);
         // Use decoration slots first. At junctions with three or more logs,
@@ -154,7 +223,8 @@ final class SprigMeshes {
         // One roll per block. Prefer a regular corner, never replace a log joint or snow support.
         int branch = -1;
         int branchType = -1;
-        if (!branches.isEmpty() && sample(position, 121) < BRANCH_CHANCE) {
+        // Only move the threshold. A higher percentage keeps existing twigs and their variants.
+        if (!branches.isEmpty() && sample(position, 121) < branchChance) {
             branchType = (int) (sample(position, 123) * branches.size());
             int first = (int) (sample(position, 122) * CORE);
             branch = CORE;
@@ -195,7 +265,7 @@ final class SprigMeshes {
                 // Adjacent overlapping roots must never be coplanar, even if
                 // the hash selects identical profiles on both sides.
                 int rootProfile = joins == 0 ? profile : (profile & ~2) | (((x ^ y ^ z) & 1) << 1);
-                append(result, panel(LOG_START + face, rootProfile, contact, lighting, layout, shape.smallCards() && detail == LodGrid.Detail.FAR));
+                append(result, panel(LOG_START + face, rootProfile, contact, lighting, layout, cardScale < 1 && detail == LodGrid.Detail.FAR));
                 // Snow and additional contacts have priority over the rim.
                 if (contacts == 1 && !snowAbove) {
                     // Rim slots use wall bits for air edges and texture bits for
@@ -332,8 +402,9 @@ final class SprigMeshes {
         int key = exposure << 27 | (flat ? 1 << 26 : 0) | lighting.key() << 20 | walls << 14
                 | texture << 10 | slot << 5 | variant;
         // Bits 0..31 above remain unchanged. Bit 32 = coordinate parity,
-        // 33..34 = 0 legacy / 1 full / 2 medium / 3 far. Zero-extend exposure.
+        // 33..34 = 0 legacy / 1 full / 2 medium / 3 far. Bit 35 = mossy willow.
         long cacheKey = Integer.toUnsignedLong(key) | ((long) layout << 32);
+        if (lighting.mossy) cacheKey |= 1L << 35;
         var cached = panels.get(cacheKey);
         if (cached != null) return cached;
         // Preserve the 16-profile seeds for cores, contacts, snow and spruce drapes.
@@ -470,6 +541,59 @@ final class SprigMeshes {
                 }
             }
         }
+        // Adjust only the exposed sprays for each BOP silhouette.
+        // Leave the seam, trunk and snow geometry on the stable path.
+        if (bop != null && !core && slot != SNOW && !seam) {
+            flipV = false;
+            switch (bop) {
+                case ORIGIN -> tilt = hanging ? 0.60f + 0.38f * band : 0.09f + 0.37f * band;
+                case FLOWERING_OAK -> tilt = hanging ? 0.62f + 0.47f * band : -0.12f - 0.27f * band;
+                case CYPRESS -> {
+                    radius *= 0.96f;
+                    tilt = hanging ? 0.90f + 0.37f * band : -0.72f - 0.48f * band;
+                }
+                case FIR -> tilt = hanging ? 0.60f + 0.41f * band : 0.17f + 0.19f * band;
+                case PINE -> {
+                    radius *= 1.04f;
+                    tilt = hanging ? 0.71f + 0.42f * band : -0.05f - 0.38f * band;
+                }
+                case RED_MAPLE, ORANGE_MAPLE, YELLOW_MAPLE, PINK_MAPLE, MAGENTA_MAPLE, PURPLE_MAPLE ->
+                        tilt = hanging ? 0.61f + 0.43f * band : -0.24f + 0.53f * band;
+                case REDWOOD -> {
+                    radius *= 0.97f;
+                    tilt = hanging ? 0.78f + 0.39f * band : 0.24f + 0.33f * band;
+                }
+                case MAHOGANY -> tilt = hanging ? 0.63f + 0.42f * band : 0.06f + 0.33f * band;
+                case JACARANDA -> tilt = hanging ? 0.70f + 0.54f * band : -0.54f + 0.85f * band;
+                case PALM -> {
+                    // Raised upper fronds and a skirt of trailing lower blades.
+                    tilt = hanging ? 1.02f + 0.36f * band : -0.22f + 0.82f * band;
+                    if (slot == FRINGE) center.y -= 0.06f;
+                }
+                case WILLOW -> {
+                    tilt = hanging ? 1.19f + 0.32f * band : 0.54f + 0.49f * band;
+                    if (hanging) center.y -= 0.06f;
+                }
+                case DEAD -> {
+                    radius *= 0.94f;
+                    tilt = hanging ? 0.86f + 0.36f * band : -0.24f + 0.64f * band;
+                }
+                case MAGIC -> tilt = hanging ? 0.55f + 0.48f * band : -0.20f - 0.44f * band;
+                case UMBRAN -> tilt = hanging ? 0.79f + 0.45f * band : 0.13f + 0.40f * band;
+                case HELLBARK -> tilt = hanging ? 0.68f + 0.54f * band : -0.26f - 0.62f * band;
+                case EMPYREAL -> tilt = hanging ? 0.63f + 0.39f * band : -0.49f + 0.62f * band;
+                case NULL -> tilt = hanging ? 0.78f + 0.33f * band : -0.13f + 0.40f * band;
+                case RAINBOW_BIRCH, SNOWBLOSSOM -> { } // Keep birch lift and cherry's paired blooms.
+            }
+            // Lift two opposite sprays across the upper bark edge. Keep their
+            // horizontal reach short so the bases stay inside the crown.
+            if ((bop == Bop.JACARANDA || bop == Bop.PALM) && (slot == 0 || slot == 3)
+                    && (walls & ~(UP | DOWN)) != 0 && (walls & UP) == 0) {
+                center.set(0.5f + (center.x - 0.5f) * 0.43f, 0.89f + jitter(seed, 29, 0.035f),
+                        0.5f + (center.z - 0.5f) * 0.43f);
+                tilt = -1.15f - 0.34f * band;
+            }
+        }
         if (seam && exposure != 0) {
             // Span the joint with a steep fold facing out of the stack. Offset
             // each side of the joint along the tangent to avoid paired tips.
@@ -505,10 +629,18 @@ final class SprigMeshes {
             } else {
                 center.y += shift;
             }
-            if (style == Style.CHERRY) {
+            if (style == Style.CHERRY && bop == null) {
                 // The palette is derived from the same cached exposure band.
-                lighting = new Lighting(lighting.shade, lighting.x, lighting.z, 2 * level - 3);
+                lighting = new Lighting(lighting.shade, lighting.x, lighting.z, 2 * level - 3, false);
             }
+        }
+        // A compact cutout leaves more transparent padding around the stem.
+        // Keep low sprays attached, including on a single block without a trunk.
+        if (bop != null && !core && slot != SNOW && !seam) {
+            float limit = slot < CORE ? 0.49f : 0.38f;
+            var offset = new Vector3f(center).sub(0.5f, 0.5f, 0.5f);
+            if (offset.lengthSquared() > limit * limit) center.set(0.5f).add(offset.normalize(limit));
+            if (slot == FRINGE || slot == DROOP) tilt = Math.max(0.87f, tilt);
         }
         // Limit long exposed ridges without narrowing the square UV footprint.
         float size = radius * scale;
@@ -594,10 +726,17 @@ final class SprigMeshes {
         if (!full && !far && !paired && slot == CORE + 1) count = 1;
         if (full && slot >= DROOP && !drape) count = 3;
         long key = seed * 101 + slot * 7L + (layout & 1);
+        // Fade out extra cards as size approaches 100. Keep the original 60% layout
+        // below that threshold and never spend extra geometry on distant foliage.
+        if (count > 1 && shape.leafSize() > LeafSize.LEGACY_SMALL && slot != SNOW && !drape) {
+            int base = paired ? 2 : 1;
+            float extras = (count - base) * (100 - shape.leafSize()) / 40f;
+            count = base + (int) Math.floor(extras + sample(key, 90));
+        }
         var result = new ArrayList<BakedQuad>(2 * count + 2);
         for (int i = 0; i < count; i++) {
             long id = key * 3 + i;
-            float scale = CARD_SCALE * (1 + 0.08f * ((int) (sample(id, 80) * 3) - 1));
+            float scale = (drape || slot == SNOW ? supportScale : cardScale) * (1 + 0.08f * ((int) (sample(id, 80) * 3) - 1));
             float sign = i == 0 ? -1 : i == 1 ? 1 : 0;
             float lateral = count == 1 ? 0 : sign * (paired ? 0.59f : 0.39f);
             float depth = count == 1 || drape ? 0 : count == 3 ? (i == 2 ? 0.49f : -0.24f) : sign * 0.28f;
@@ -680,7 +819,7 @@ final class SprigMeshes {
         var center = new Vector3f(0.5f, 0.27f, 0.5f).fma(0.41f, outward).fma(radius, along);
         if (layout != 0) {
             // Translate the shortened drape back to its original attachment.
-            center.fma(radius * (CARD_SCALE - 1), along);
+            center.fma(radius * (supportScale - 1), along);
             return smallSpray(seed, DRAPE_START, layout, crown, center, along, across, radius, 0,
                     lighting, lighting.brightness(seed), false);
         }
@@ -785,16 +924,16 @@ final class SprigMeshes {
         var step = new Vector3f(outward).mul((float) Math.sqrt(length * length - sweep * sweep)).fma(-sweep, across);
         // The backing and diagonal join are continuous seam covers, not sprays.
         // Split the moving blade at the face centre and keep both outside endpoints.
-        if (shape.smallCards() && joins != 0 && !flat) {
-            float width = (left + right) * CARD_SCALE;
+        if (cardScale < 1 && joins != 0 && !flat) {
+            float width = (left + right) * supportScale;
             contactPair(result, new Vector3f(start).fma(-left, along), along, 0, width,
-                    new Vector3f(step).mul(CARD_SCALE), root, light, lighting);
-            var other = new Vector3f(step).fma(0.09f, outward).normalize(length * CARD_SCALE);
+                    new Vector3f(step).mul(supportScale), root, light, lighting);
+            var other = new Vector3f(step).fma(0.09f, outward).normalize(length * supportScale);
             contactPair(result, new Vector3f(start).fma(right, along), along, width, 0,
                     other, root, light, lighting);
-        } else if (shape.smallCards() && joins == 0) {
-            contactPair(result, start, along, left * CARD_SCALE, right * CARD_SCALE,
-                    step.mul(CARD_SCALE), root, light, lighting);
+        } else if (cardScale < 1 && joins == 0) {
+            contactPair(result, start, along, left * supportScale, right * supportScale,
+                    step.mul(supportScale), root, light, lighting);
         } else {
             contactPair(result, start, along, left, right, step, root, light, lighting);
         }
@@ -853,7 +992,7 @@ final class SprigMeshes {
             // Leave 0.01 block on each side, including the sideways
             // displacement from turning the blade around the log axis.
             float width = 0.98f - 2 * reach * Math.abs(turn);
-            if (shape.smallCards()) width *= CARD_SCALE;
+            if (cardScale < 1) width *= supportScale;
             float length = width * Math.abs(uv.tip() - uv.base()) / (uv.u1() - uv.u0());
             float angle = rim ? 0.37f + jitter(seed, side + 4, 0.16f)
                     : 0.88f + jitter(seed, side + 4, 0.12f);
@@ -888,9 +1027,9 @@ final class SprigMeshes {
         float halfWidth = step.length() * 0.5f;
         var start = new Vector3f(0.5f).fma(-0.26f, outward).fma(0.43f, tangent)
                 .fma(jitter(profile, 0, 0.49f - halfWidth), across);
-        if (shape.smallCards()) {
-            float half = halfWidth * CARD_SCALE;
-            contactPair(result, start, across, half, half, step.mul(CARD_SCALE),
+        if (cardScale < 1) {
+            float half = halfWidth * supportScale;
+            contactPair(result, start, across, half, half, step.mul(supportScale),
                     new Root(0.08f, 15.92f, 15.92f, 0.08f), light, lighting);
             return;
         }
@@ -958,6 +1097,8 @@ final class SprigMeshes {
         var normal = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a)).normalize();
         var data = new int[4 * QuadLayout.STRIDE];
         var points = new Vector3f[] {a, b, c, d};
+        // Reuse one grey fan for the pale moss on BOP's mossy willow state.
+        boolean moss = lighting.mossy && sprite == outer.get(2);
         for (int i = 0; i < 4; i++) {
             int offset = i * QuadLayout.STRIDE;
             int position = offset + QuadLayout.POSITION;
@@ -965,7 +1106,12 @@ final class SprigMeshes {
             data[position + 1] = Float.floatToRawIntBits(points[i].y);
             data[position + 2] = Float.floatToRawIntBits(points[i].z);
             var shading = FACE_NORMALS ? normal : vertexNormal(points[i], lighting);
-            data[offset + QuadLayout.COLOR] = vertexColor(points[i], light, lighting.petal);
+            int color = vertexColor(points[i], light, lighting.petal);
+            if (moss) {
+                int green = color & 255;
+                color = 0xff000000 | (green * 13 / 16) | green << 8 | (green * 11 / 16) << 16;
+            }
+            data[offset + QuadLayout.COLOR] = color;
             int uv = offset + QuadLayout.UV0;
             float u = (i == 0 || i == 3 ? u0 : u1) / 16f;
             float v = (float) (i < 2 ? v0 : v1) / 16f;
@@ -975,7 +1121,16 @@ final class SprigMeshes {
         }
         // Preserve authored bark and flower colors. The ordinary green sprays retain biome tint.
         boolean colored = style == Style.CHERRY || style == Style.AZALEA || style == Style.FLOWERING_AZALEA
-                || branches.contains(sprite);
+                || moss || branches.contains(sprite);
+        if (bop != null && !colored) {
+            // BOP supplies location-dependent birch and biome colors at tint 0.
+            // Three oak sprays carry cream flowers and must keep their own colors.
+            colored = switch (bop) {
+                case RAINBOW_BIRCH, PINE, MAHOGANY, PALM, WILLOW -> false;
+                case FLOWERING_OAK -> sprite != crown && sprite != outer.get(0);
+                default -> true;
+            };
+        }
         return QuadLayout.create(data, colored ? -1 : 0, Direction.getNearest(normal.x, normal.y, normal.z),
                 sprite, FACE_NORMALS);
     }
@@ -1003,7 +1158,7 @@ final class SprigMeshes {
             int blue = Math.min(255, Math.round((255 + 6 * petal) * brightness));
             return 0xff000000 | red | green << 8 | blue << 16;
         }
-        if (style != Style.OAK) {
+        if (style != Style.OAK || bop != null) {
             int channel = Math.min(255, Math.round(255 * brightness));
             return 0xff000000 | channel * 0x010101;
         }

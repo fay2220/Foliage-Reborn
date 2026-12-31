@@ -3,17 +3,21 @@ package dev.foliagereborn;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 // Keep Oak's existing resource names so texture overrides still resolve.
 record LeafSpecies(Block block, SprigMeshes.Style style, ResourceLocation spray, ResourceLocation crown,
-                       List<ResourceLocation> extras) {
+                   List<ResourceLocation> extras, SprigMeshes.Bop bop) {
     LeafSpecies(Block block, SprigMeshes.Style style, String prefix) {
         this(block, style, model(prefix + "leaf"), model(prefix + "crown"),
-                extras(prefix.isEmpty() ? "oak_" : prefix));
+                extras(prefix.isEmpty() ? "oak_" : prefix), null);
+    }
+
+    LeafSpecies(Block block, SprigMeshes.Bop tree) {
+        this(block, tree.family, model("bop/" + tree.key + "_leaf"), model("bop/" + tree.key + "_crown"),
+                extras("bop/" + tree.key + "_"), tree);
     }
 
     private static List<ResourceLocation> extras(String prefix) {
@@ -31,7 +35,7 @@ record LeafSpecies(Block block, SprigMeshes.Style style, ResourceLocation spray,
     }
 
     List<ResourceLocation> branches() {
-        String prefix = style.name().toLowerCase(java.util.Locale.ROOT) + "_branch_";
+        String prefix = (bop == null ? style.name().toLowerCase(java.util.Locale.ROOT) : "bop/" + bop.key) + "_branch_";
         return List.of(model(prefix + "80"), model(prefix + "50"), model(prefix + "20"));
     }
 
@@ -50,14 +54,5 @@ record LeafSpecies(Block block, SprigMeshes.Style style, ResourceLocation spray,
             result.add(new LeafSpecies(Blocks.FLOWERING_AZALEA_LEAVES, SprigMeshes.Style.FLOWERING_AZALEA, "flowering_azalea_"));
         }
         return List.copyOf(result);
-    }
-
-    // Resolve after block registration. An alias shares its template's assets, switch and mesh cache.
-    static void addOptional(List<LeafSpecies> entries, ResourceLocation id, SprigMeshes.Style style) {
-        BuiltInRegistries.BLOCK.getOptional(id).ifPresent(block -> {
-            if (entries.stream().anyMatch(entry -> entry.block == block)) return;
-            var template = entries.stream().filter(entry -> entry.style == style).findFirst().orElseThrow();
-            entries.add(new LeafSpecies(block, style, template.spray, template.crown, template.extras));
-        });
     }
 }

@@ -6,6 +6,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceLocation;
 
 final class ClientPlatform {
+    static final boolean BOP = true;
+
     static ResourceLocation model(ResourceLocation id) {
         return id;
     }

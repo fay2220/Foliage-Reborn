@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.foliagereborn.neo.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SodiumSourceMixin",
+    "SodiumUniformMixin",
+    "IrisSourceMixin",
+    "IrisUniformMixin"
+  ],
+  "injectors": { "defaultRequire": 0 }
+}

@@ -3,8 +3,8 @@ param([Parameter(Mandatory)][string]$Install, [string]$Jdk = $env:JAVA_HOME)
 $ErrorActionPreference = 'Stop'
 $Install = (Resolve-Path $Install).Path
 Set-Location "$PSScriptRoot/.."
-$release = (Get-Content gradle.properties -Raw | ConvertFrom-StringData).foliageVersion
-if (!$release) { throw 'Missing foliageVersion' }
+$release = (Get-Content gradle.properties -Raw | ConvertFrom-StringData).forgeVersion
+if (!$release) { throw 'Missing forgeVersion' }
 $paths = [ordered]@{}
 foreach ($id in 'forge-52.1.0','1.21.1') {
     $profile = Get-Content "$Install/versions/$id/$id.json" -Raw | ConvertFrom-Json
@@ -24,6 +24,7 @@ $files = (Get-ChildItem src/main/java,src/mc1.21.1/java -File -Recurse -Filter *
 & "$Jdk/bin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp ($paths.Values -join ';') -d "$stage/classes" $files
 if ($LASTEXITCODE) { throw 'Java compilation failed' }
 Copy-Item src/main/resources/* "$stage/classes" -Recurse
+Copy-Item src/bop/resources/* "$stage/classes" -Recurse -Force
 foreach ($item in 'META-INF/mods.toml','pack.mcmeta') {
     $file = "$stage/classes/$item"
     $text = (Get-Content $file -Raw).Replace('${release}',$release).Replace('${minecraftVersion}','1.21.1').Replace('${packFormat}','34').Replace('${loaderRange}','[52,53)').Replace('${forgeRange}','[52.1.0,53)')

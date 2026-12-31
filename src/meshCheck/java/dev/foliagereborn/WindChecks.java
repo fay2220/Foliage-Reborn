@@ -20,10 +20,12 @@ final class WindChecks {
     static void run() {
         for (int size : new int[]{64, 128, 256, 512}) {
             var sprites = new ArrayList<Rect>();
-            for (int i = 0; i < 180; i++) {
+            int all = 74 + 7 * SprigMeshes.Bop.values().length;
+            for (int i = 0; i < all; i++) {
                 int x = (i % 16) * size + 17, y = (i / 16) * size + 33000;
                 sprites.add(new Rect(x, y, x + size, y + size));
-                if (sprites.size() != 74 && sprites.size() != 180) continue;
+                if (sprites.size() != 74 && sprites.size() != 123 && sprites.size() != 172
+                        && sprites.size() != 180 && sprites.size() != all) continue;
                 var table = WindLookup.build(sprites);
                 if (table == null || find(table, 16, 33001) != null) throw new AssertionError(size);
                 for (var r : sprites) {

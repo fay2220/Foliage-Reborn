@@ -20,8 +20,8 @@ def prepare = tasks.register('prepareAdapters', Exec) {
 }
 
 sourceSets.main {
-    java.srcDirs = ['../build/neoforge/sources']
-    resources.srcDirs = ['../src/neoforge/resources']
+    java.srcDirs = ['../build/neoforge/sources', '../src/neoforge/java']
+    resources.srcDirs = ['../src/neoforge/resources', '../src/bop/resources']
 }
 compileJava.dependsOn prepare
 processResources {
@@ -38,7 +38,14 @@ neoForge {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
+def verifyJar = tasks.register('verifyNeoForgeJar', Exec) {
+    dependsOn jar
+    commandLine 'python', '../tools/CheckNeoForge121.py', jar.archiveFile.get().asFile
+}
+check.dependsOn verifyJar
+
 tasks.register('stageDistribution', Copy) {
+    dependsOn verifyJar
     from jar.archiveFile
     into file('../build/distributions/1.21.1/neoforge')
 }

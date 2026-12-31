@@ -4,12 +4,13 @@ plugins {
 }
 
 group = 'dev.foliagereborn'
-version = providers.gradleProperty('foliageVersion').get()
 def mc = findProperty('mc') ?: '1.20.1'
+version = providers.gradleProperty('forgeVersion').get()
 def targets = ['1.20.1': ['47.4.20',17], '1.21.1': ['52.1.0',21]]
 if (!targets.containsKey(mc)) throw new GradleException("Unsupported Minecraft version $mc")
 def modern = mc == '1.21.1'
 sourceSets.main.java.srcDir("src/mc${mc}/java")
+sourceSets.main.resources.srcDir('src/bop/resources')
 if (modern) layout.buildDirectory.set(file("build/$mc"))
 base.archivesName = "foliage-reborn-forge-$mc"
 java.toolchain.languageVersion = JavaLanguageVersion.of(targets[mc][1])
@@ -68,7 +69,7 @@ check.dependsOn checkContacts
 sourceSets { meshCheck }
 compileMeshCheckJava {
     source fileTree('src/main/java') {
-        include '**/SprigMeshes.java', '**/LodGrid.java', '**/WindLookup.java'
+        include '**/SprigMeshes.java', '**/LodGrid.java', '**/WindLookup.java', '**/LeafSize.java', '**/CompatibilityRow.java'
     }
     source file('tools/MeasureOak.java')
 }

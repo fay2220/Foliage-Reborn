@@ -1,0 +1,57 @@
+<div style="text-align:center"><h1>🌿 FOLIAGE REBORN 🌿</h1><p><strong>Fuller canopies. Moving leaves. A forest worth walking through.</strong><br><img src="https://img.shields.io/badge/Version-1.5.0-e8b5cc?style=for-the-badge" alt="Version 1.5.0"> <img src="https://img.shields.io/badge/Loaders-Forge%20%7C%20NeoForge-e58b42?style=for-the-badge" alt="Forge and NeoForge"> <img src="https://img.shields.io/badge/Side-Client_Only-4caf50?style=for-the-badge" alt="Client Only"> <img src="https://img.shields.io/badge/Modpacks-Welcome-8bc34a?style=for-the-badge" alt="Modpacks Welcome"></p></div>
+
+<hr>
+<p><strong>Foliage Reborn</strong> gives trees fuller, layered canopies with hanging clusters, uneven edges, and overlapping leaves. Walk beneath an oak, brush past a hedge, or look up through cherry branches. The foliage has more depth while keeping Minecraft’s familiar pixel-art style.</p>
+
+<p><span style="color:#e03e2d"><strong>Recommended with shaders</strong></span></p>
+
+<blockquote><p>🍃 <strong>A little more life in every canopy.</strong><br>Leaf tips sway in the wind, react to passing players and animals, and settle back after contact.</p></blockquote>
+
+
+
+<h2>📸 A Walk Through the Canopy</h2>
+
+<div style="text-align:center"><p><img src="https://media.forgecdn.net/attachments/description/null/description_2a5eca5a-9ed1-4987-a6d5-b432d37c1b5d.jpeg" alt="Foliage Reborn in-game canopy screenshot" width="100%"></p></div>
+<hr>
+<p style="text-align:center">
+  <img src="https://media.forgecdn.net/attachments/description/1882559/description_8b0decf6-a032-41be-b9fa-2e0022a338cd.png" alt="Compatibility" width="300"><br><br>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/biomes-o-plenty">
+    <img src="https://media.forgecdn.net/attachments/description/1882559/description_761696f7-24c6-486a-9766-bce35b1c0479.png" alt="Biomes O’ Plenty on CurseForge" width="220">
+  </a><br><strong>Foliage Reborn v1.5.0 supports 21 BOP leaf types on Minecraft 1.20.1 Forge.</strong>
+</p>
+
+<hr>
+<h2>🎛️ Settings</h2>
+
+<div class="spoiler"><p>On <strong>Forge or NeoForge</strong>, open <strong>Mods → Foliage Reborn → Config</strong>. You can also assign <strong>Foliage Reborn settings</strong> under <strong>Options → Controls → Key Binds → Miscellaneous</strong>.</p><h3>🍃 Canopy</h3><p>Adjust the shape of enabled foliage. The first six options affect all supported leaf types. <strong>Cherry branches</strong> affects Cherry only.</p><table><thead><tr><th>Setting</th><th>Default · Range</th><th>What it changes</th></tr></thead><tbody><tr><td><strong>Small cards</strong></td><td>Off · On/Off</td><td>Switches to smaller sprays using the full leaf artwork at about 60% of the original width and length. Adds more sprays nearby, but can still leave more gaps. Uses more geometry at close and medium distances. Turn it off for the original foliage. Available in Forge and NeoForge v1.3.0.</td></tr><tr><td><strong>Density</strong></td><td>100% · 0–120%</td><td>Changes the chance of extra decorative sprays at close range. Lower values reduce optional foliage. At 0%, the main clusters, corner coverage, and trunk joins remain.</td></tr><tr><td><strong>Clustering</strong></td><td>100% · 50–150%</td><td>Higher values pull outer sprays toward each block’s center. Lower values spread them outward. This changes their spacing and the gaps between them.</td></tr><tr><td><strong>Spray size</strong></td><td>100% · 75–120%</td><td>Scales outer sprays uniformly. Larger sprays overlap more. Smaller sprays expose more space between clusters.</td></tr><tr><td><strong>Rotation</strong></td><td>0° · −180–180°</td><td>Turns outer sprays around the vertical axis. Changes their overall direction without increasing random variation.</td></tr><tr><td><strong>Tilt</strong></td><td>0° · −30–30°</td><td>Positive values lower the outer tips. Negative values raise them.</td></tr><tr><td><strong>Cherry branches</strong></td><td>65% · 0–100%</td><td>Changes how often eligible outer Cherry sprays use visible bark and fewer blossoms. Separate from the 20% branch-texture chance shared by all leaf types.</td></tr></tbody></table><h3>🌬️ Motion</h3><p>Contact movement, built-in wind, and rain drips have separate controls.</p><table><thead><tr><th>Setting</th><th>Default · Range</th><th>What it changes</th></tr></thead><tbody><tr><td><strong>Players</strong></td><td>On · On/Off</td><td>Leaves react to nearby moving players, including you. Spectators are ignored.</td></tr><tr><td><strong>Mobs</strong></td><td>On · On/Off</td><td>Leaves react to nearby moving mobs, including animals.</td></tr><tr><td><strong>Bend</strong></td><td>100% · 0–200%</td><td>Controls how far leaves bend after contact. At 0%, contact movement stops.</td></tr><tr><td><strong>Reach</strong></td><td>90% · 25–150%</td><td>Extends contact detection beyond the entity’s body. 100% equals one extra block.</td></tr><tr><td><strong>Recovery</strong></td><td>12 ticks · 3–40 ticks</td><td>Controls how long leaves take to settle after contact. At 20 ticks per second, the default is about 0.6 seconds.</td></tr><tr><td><strong>Tracking</strong></td><td>16 blocks · 4–32 blocks</td><td>Limits how far from the camera the mod checks for moving entities. Lower values restrict the effect to a smaller area.</td></tr><tr><td><strong>Wind</strong></td><td>On · On/Off</td><td>Enables built-in leaf sway independently of contact movement. An active shader pack controls its own wind.</td></tr><tr><td><strong>Weather</strong></td><td>On · On/Off</td><td>Makes built-in wind stronger during rain and thunderstorms. Does not control rain droplets.</td></tr><tr><td><strong>Wind strength</strong></td><td>100% · 0–200%</td><td>Controls the amount of built-in sway. At 0%, built-in wind movement stops.</td></tr><tr><td><strong>Wind range</strong></td><td>96 blocks · 16–160 blocks</td><td>Sets the distance where built-in wind stops. Movement fades as it approaches this distance.</td></tr><tr><td><strong>Rain drips</strong></td><td>On · On/Off</td><td>Toggles droplets during rain and for about 10 seconds afterward. Works independently of wind.</td></tr></tbody></table>
+
+<h3>🌳 Leaf types</h3>
+
+<p>Each of the ten leaf types has its own <strong>On/Off</strong> switch, enabled by default. Turn a type off to restore its original game or resource pack model.</p>
+
+<h3>💾 Apply your changes</h3>
+
+<ul>
+<li><strong>Done</strong> applies and saves your settings. Changing canopy shape or enabled leaf types rebuilds visible foliage and may briefly pause rendering.</li>
+<li><strong>Cancel</strong> discards edits made in the menu.</li>
+<li><strong>Defaults</strong> resets all settings pages. Choose <strong>Done</strong> to save the reset.</li>
+</ul>
+
+<p>To edit settings outside the game, close Minecraft and open <code>config/foliagereborn-client.toml</code> in your Forge or NeoForge profile.</p>
+
+<p><strong>Fabric v1.2.2</strong> uses <strong>F8</strong> and saves settings in <code>config/foliagereborn.properties</code>. The new <strong>Small cards</strong> option is currently available in Forge and NeoForge v1.3.0.</p></div>
+
+<hr>
+<h2>❓ Before You Head Into the Woods</h2>
+
+<p><strong>How does it affect performance?</strong><br>Detailed foliage adds rendering work. Distance-based detail reduces geometry farther away, and the settings let you reduce optional foliage. Results depend on your hardware, render distance, and shaders.</p>
+
+<p><strong>Does it change leaf behavior?</strong><br>The mod changes visuals. Vanilla collision, drops, and block behavior remain in place.</p>
+
+<p><strong>Can I use it on a server?</strong><br>The mod runs on your client and does not require a server installation. Live multiplayer and Realms compatibility have not yet been verified.</p>
+
+<p><strong>Does it work with resource packs?</strong><br>Resource packs may change the surrounding textures and lighting. Packs that replace foliage assets can affect the result, so compatibility depends on the pack.</p>
+
+<p><strong>Can I include it in my modpack?</strong><br>Yes! Feel free to include Foliage Reborn in CurseForge modpacks. Please link back to this project.</p>
+
+<div style="text-align:center"><hr><p><strong>🌿 Take the scenic route. 🌸</strong><br>Thanks for trying Foliage Reborn.</p></div>

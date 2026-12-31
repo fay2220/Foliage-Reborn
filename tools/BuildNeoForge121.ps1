@@ -25,14 +25,17 @@ $stage = "$out/stage-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Force "$stage/classes","$out/libs" | Out-Null
 python tools/PrepareNeoForge.py "$stage/java"
 if ($LASTEXITCODE) { throw 'Source preparation failed' }
-$files = (Get-ChildItem "$stage/java" -Recurse -File -Filter *.java).FullName
+$files = (Get-ChildItem "$stage/java",src/neoforge/java -Recurse -File -Filter *.java).FullName
 & "$Jdk/bin/javac.exe" --release 21 -proc:none -encoding UTF-8 -cp $cp -d "$stage/classes" $files
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 Copy-Item src/neoforge/resources/* "$stage/classes" -Recurse
+Copy-Item src/bop/resources/* "$stage/classes" -Recurse -Force
 $metadata = "$stage/classes/META-INF/neoforge.mods.toml"
 [IO.File]::WriteAllText((Resolve-Path $metadata).Path, (Get-Content $metadata -Raw).Replace('${release}', $release))
 & "$Jdk/bin/jar.exe" cf "$out/libs/foliage-reborn-neoforge-1.21.1-$release.jar" -C "$stage/classes" . -C src/main/resources assets -C src/main/resources foliagereborn.mixins.json
 if ($LASTEXITCODE) { throw 'JAR creation failed' }
+python tools/CheckNeoForge121.py "$out/libs/foliage-reborn-neoforge-1.21.1-$release.jar"
+if ($LASTEXITCODE) { throw 'NeoForge JAR verification failed' }
 
 $distribution = "build/distributions/1.21.1/neoforge"
 New-Item -ItemType Directory -Force $distribution | Out-Null
