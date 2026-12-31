@@ -19,6 +19,6 @@
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "${mc}",
-    "java": ">=${jdk}"${api}
+    "java": ">=${jdk}"
   }
 }

@@ -66,9 +66,17 @@ final class FoliageConfig {
     static final Slider BRANCH_CHANCE = new Slider("branchChance", 20, 0, 100, 1);
 
     static final Toggle RAIN = new Toggle("rainDrips", true);
+    static final Toggle BOP = new Toggle("bop.enabled", true);
+    static final Toggle BOP_GLOBAL = new Toggle("bop.useGlobalSize", true);
+    static final Slider BOP_SIZE = new Slider("bop.leafSize", LeafSize.NORMAL, LeafSize.MIN, LeafSize.NORMAL, LeafSize.STEP);
+    static final java.util.EnumMap<SprigMeshes.Bop, Toggle> BOP_LEAVES = new java.util.EnumMap<>(SprigMeshes.Bop.class);
     static final java.util.EnumMap<SprigMeshes.Style, Toggle> LEAVES = new java.util.EnumMap<>(SprigMeshes.Style.class);
     static {
         for (var style : SprigMeshes.Style.values()) LEAVES.put(style, new Toggle("leaf." + style.name().toLowerCase(java.util.Locale.ROOT), true));
+        if (FabricLoader.getInstance().isModLoaded("biomesoplenty")) {
+            for (var tree : SprigMeshes.Bop.values()) BOP_LEAVES.put(tree, new Toggle("bop.leaf." + tree.key, true));
+        }
+        BOP_SIZE.set(LeafSize.snap(BOP_SIZE.get()));
     }
 
     record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, int branchChance,
@@ -76,7 +84,7 @@ final class FoliageConfig {
         static Shape read() {
             int percent = LeafSize.effective(LEAF_SIZE.get());
             return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(), BRANCH_CHANCE.get(),
-                    percent, percent);
+                    percent, BOP_GLOBAL.get() ? percent : LeafSize.snap(BOP_SIZE.get()));
         }
     }
 

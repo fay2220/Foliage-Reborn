@@ -1,6 +1,6 @@
 # Foliage Reborn
 
-**Client-side · v1.5.1 for Forge and NeoForge 1.21.1 · v1.3.0 for NeoForge 1.20.1 · v1.2.2 for Fabric**
+**Client-side · v1.5.1 for Forge, Fabric and NeoForge 1.21.1 · v1.3.0 for NeoForge 1.20.1**
 
 Foliage Reborn gives ten types of leaves a fuller, layered look in Minecraft’s pixel-art style. Sprays overlap at the edges of the canopy, mangrove leaves hang over the roots, and cherry branches carry blossoms in several shades of pink.
 
@@ -22,8 +22,8 @@ Choose the JAR matching your Minecraft profile. Use only one loader and one matc
 
 | Minecraft | Loader | Java | JAR |
 | --- | --- | --- | --- |
-| 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.2.2.jar` |
-| 1.21.1 | Fabric Loader 0.19.5 + Fabric API | 21 | `foliage-reborn-fabric-1.21.1-1.2.2.jar` |
+| 1.20.1 | Fabric Loader 0.19.5 | 17 | `foliage-reborn-fabric-1.20.1-1.5.1.jar` |
+| 1.21.1 | Fabric Loader 0.19.5 + Fabric API | 21 | `foliage-reborn-fabric-1.21.1-1.5.1.jar` |
 | 1.20.1 | Forge 47.4.20 | 17 | `foliage-reborn-forge-1.20.1-1.5.1.jar` |
 | 1.21.1 | Forge 52.1.0 | 21 | `foliage-reborn-forge-1.21.1-1.5.1.jar` |
 | 1.21.11 | Forge 61.2.6 | 21 | `foliage-reborn-forge-1.21.11-1.5.1.jar` |
@@ -40,15 +40,17 @@ Try **oak, birch, spruce, jungle, acacia, dark oak, mangrove, cherry, azalea and
 
 By default, each leaf block has a 20% chance of showing a branch with bark matching the log. The three variations are equally likely, from sparse tips to a leafy twig. Several branches of the same kind can appear on one tree, and their positions stay the same when you reload the world. Azaleas use oak bark.
 
-The mod changes only what you see. Leaf blocks behave and drop items as usual. No extra mods or resource packs are required.
+The mod changes only what you see. Leaf blocks behave and drop items as usual. The JAR supplies its own foliage textures.
 
-### Biomes O' Plenty on Forge and NeoForge
+### Biomes O' Plenty
 
-Foliage Reborn detects supported Biomes O' Plenty leaves automatically on Forge and on NeoForge 1.21.1. BOP is optional. Install BOP, GlitchCore and TerraBlender for the same Minecraft version and loader.
+Foliage Reborn detects supported Biomes O' Plenty leaves automatically. BOP is optional. Install BOP, GlitchCore and TerraBlender for the same Minecraft version and loader. For BOP on Fabric, also install Fabric API.
 
 | Minecraft | Biomes O' Plenty | Leaf types covered | GlitchCore | TerraBlender |
 | --- | --- | ---: | --- | --- |
 | 1.20.1 (Forge) | 19.0.0.96 | 21 | 0.0.1.1 | 3.0.1.10 |
+| 1.20.1 (Fabric) | [19.0.0.96](https://modrinth.com/mod/biomes-o-plenty/version/eZaag2ca) | 21 | 0.0.1.1 | 3.0.1.11 |
+| 1.21.1 (Fabric) | [21.1.0.14](https://modrinth.com/mod/biomes-o-plenty/version/fhyqphwv) | 21 | 2.1.0.2 | 4.1.0.8 |
 | 1.21.1 (NeoForge) | 21.1.0.14 | 21 | 2.1.0.2 | 4.1.0.8 |
 | 1.21.1 (Forge) | [21.1.0.14](https://www.curseforge.com/minecraft/mc-mods/biomes-o-plenty/files/8288119) | 21 | 2.1.0.0 | 4.1.0.8 |
 | 1.21.11 | [21.11.0.31](https://www.curseforge.com/minecraft/mc-mods/biomes-o-plenty/files/7718909) | 20 | 21.11.0.4 | 21.11.0.0 |
@@ -69,13 +71,13 @@ Willow supports regular and mossy states where BOP provides them. Null's magenta
 
 Known renamed IDs such as Origin Oak resolve automatically. Unavailable or incompatible block IDs are skipped individually.
 
-In **Mods → Foliage Reborn → Config**, choose **Biomes O' Plenty** in the **Compatibility** row. Use **Next** and **Previous** to browse up to six types per page. Turn off a single species or turn **Enable BOP foliage** off to restore the original models while keeping your choices. Select **Done** to apply. The row appears when at least one supported type is available. The file settings are under `[biomesoplenty]` in `config/foliagereborn-client.toml`.
+Open the settings with **F8** on Fabric or **Mods → Foliage Reborn → Config** on Forge and NeoForge. Choose **Biomes O' Plenty**, then use **Next** and **Previous** to browse up to six types per page. Turn off a single species or turn **Enable BOP foliage** off to restore the original models while keeping your choices. Select **Done** to apply. The button appears when at least one supported type is available. Forge and NeoForge save these settings under `[biomesoplenty]` in `config/foliagereborn-client.toml`.
 
 BOP follows **Canopy → Leaf size** by default. Turn **Use global size** off to adjust the BOP slider separately. Your independent size is remembered when you turn the link back on. They share the wind, rain and movement controls. With a shader pack active, the pack handles wind. Waving on individual modded blocks depends on the pack.
 
 Thanks to Forstride for permission to use BOP leaf and bark references for this integration.
 
-On Fabric, press **F8** in a world to configure rain drips, motion, canopy shape and individual leaf types. For 1.21.1 install **Fabric API** alongside the mod. The 1.21.1 Fabric build targets the stock renderer. The Sodium adapter is for 1.20.1 and Sodium 0.5.8.
+On Fabric, press **F8** in a world to configure rain drips, motion, canopy shape and individual leaf types. The **Biomes O' Plenty** button appears when supported leaves are detected. Fabric saves its settings in `config/foliagereborn.properties`. For 1.21.1 install **Fabric API** alongside the mod. The 1.21.1 Fabric build targets the stock renderer. The Sodium adapter is for 1.20.1 and Sodium 0.5.8.
 
 Foliage Reborn supplies the geometry of enabled leaves. Another mod or pack that replaces those same models can change the result. On Forge and NeoForge, turn off the affected type to use its original model.
 

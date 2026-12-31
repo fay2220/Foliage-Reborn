@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,6 +19,8 @@ public final class ClientModels {
 
     record Entry(MeshSource source, Set<Block> overlap) {}
     static volatile Map<Block, Entry> sources = Map.of();
+    private static volatile List<LeafSpecies> entries = LeafSpecies.vanilla(true);
+    static volatile Set<SprigMeshes.Bop> availableBop = Set.of();
 
     // Chunk workers finish with the old cache while new blocks get the new shape.
     static final class MeshSource {
@@ -34,8 +35,11 @@ public final class ClientModels {
     static boolean enabled(Block block) { return !disabled.contains(block); }
     private static Set<Block> disabledTypes() {
         var off = new HashSet<Block>();
-        for (var species : LeafSpecies.vanilla(true))
-            if (!FoliageConfig.LEAVES.get(species.style()).get()) off.add(species.block());
+        for (var species : entries) {
+            boolean enabled = species.bop() == null ? FoliageConfig.LEAVES.get(species.style()).get()
+                    : FoliageConfig.BOP.get() && FoliageConfig.BOP_LEAVES.get(species.bop()).get();
+            if (!enabled) off.add(species.block());
+        }
         return Set.copyOf(off);
     }
 
@@ -66,8 +70,13 @@ public final class ClientModels {
                 net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
         var active = new IdentityHashMap<Block, MeshSource>();
         var sprays = new HashSet<TextureAtlasSprite>();
+        var registered = new ArrayList<>(LeafSpecies.vanilla(true));
+        OptionalLeaves.register(registered);
+        entries = List.copyOf(registered);
         disabled = disabledTypes();
-        for (var species : LeafSpecies.vanilla(true)) {
+        var shape = FoliageConfig.Shape.read();
+        var available = java.util.EnumSet.noneOf(SprigMeshes.Bop.class);
+        for (var species : entries) {
             var spray = sprite(atlas.apply(species.spray()));
             var crown = sprite(atlas.apply(species.crown()));
             if (spray == null || crown == null) {
@@ -85,8 +94,16 @@ public final class ClientModels {
                 var branch = sprite(atlas.apply(id));
                 if (branch != null) branches.add(branch);
             }
+            if (species.bop() != null) {
+                if (outer.size() != 4 || branches.size() != 3) {
+                    LOG.warn("Incomplete BOP sprites for {}, retaining original models", species.block());
+                    continue;
+                }
+                available.add(species.bop());
+            }
             sprays.addAll(branches);
-            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, branches, FoliageConfig.Shape.read())));
+            active.put(species.block(), new MeshSource(new SprigMeshes(species.style(), crown, outer, branches,
+                    shape, species.bop())));
             sprays.addAll(outer);
         }
         // Exclude the crown sprites used at the bark, under snow and on spruce drapes.
@@ -103,6 +120,8 @@ public final class ClientModels {
             result.put(block, new Entry(meshes, block == Blocks.OAK_LEAVES ? Set.of(block) : overlap));
         });
         sources = Map.copyOf(result);
+        availableBop = Set.copyOf(available);
+        LOG.info("Loaded foliage for {} leaf types ({} from Biomes O' Plenty)", sources.size(), available.size());
     }
 
     private static TextureAtlasSprite sprite(TextureAtlasSprite sprite) {

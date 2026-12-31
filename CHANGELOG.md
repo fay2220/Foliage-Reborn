@@ -1,5 +1,7 @@
 ## v1.5.1 — Leaf Size & Compatibility
 
+- Added Fabric builds for Minecraft 1.20.1 and 1.21.1. Both include the leaf size slider and optional Biomes O' Plenty support with per-species switches and a separate size setting.
+
 - Choose **Canopy → Leaf size** from 50% to 100% in steps of 10. Vanilla trees keep their previous look at 100% (original) and 60% (small). The old Small cards setting migrates to 60%. Preview values below 50% move to 50%.
 - On Forge and NeoForge 1.21.1, Biomes O' Plenty follows the global size by default. Turn off **Use global size** to set a separate percentage.
 - The **Compatibility** row only shows supported integrations that are available. Updated English and Thai labels show recovery time in seconds and distances in blocks.
