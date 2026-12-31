@@ -25,12 +25,12 @@ dependencies {
     if (!modern) modCompileOnly 'maven.modrinth:sodium:mc1.20.1-0.5.8'
 }
 
-// Only the renderer, motion and LOD code are loader-independent.
+// Share the renderer, motion, LOD and settings display units.
 def shared = tasks.register('copyShared', Sync) {
     from('../src/main/java') {
         include '**/SprigMeshes.java', '**/LodGrid.java', '**/ContactField.java',
                 '**/ClientLod.java', '**/ClientContacts.java', '**/WindShader.java', '**/WindLookup.java',
-                '**/LeafDrop.java', '**/LeafGeometry.java', '**/LeafSpecies.java'
+                '**/LeafDrop.java', '**/LeafGeometry.java', '**/LeafSpecies.java', '**/ConfigUnit.java', '**/LeafSize.java'
     }
     into layout.buildDirectory.dir('shared')
 }

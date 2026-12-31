@@ -69,7 +69,7 @@ check.dependsOn checkContacts
 sourceSets { meshCheck }
 compileMeshCheckJava {
     source fileTree('src/main/java') {
-        include '**/SprigMeshes.java', '**/LodGrid.java', '**/WindLookup.java'
+        include '**/SprigMeshes.java', '**/LodGrid.java', '**/WindLookup.java', '**/LeafSize.java', '**/CompatibilityRow.java'
     }
     source file('tools/MeasureOak.java')
 }

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import static dev.foliagereborn.FoliageConfig.*;
+import static dev.foliagereborn.ConfigUnit.*;
 
 public final class FoliageScreen extends Screen {
     private final Screen parent;
@@ -29,21 +30,25 @@ public final class FoliageScreen extends Screen {
         return Component.translatable("foliagereborn.config." + name);
     }
 
-    private void toggle(int x, int y, String name, Toggle value) {
+    private void toggle(int x, int y, int width, String name, Toggle value) {
         boolean initial = switches.computeIfAbsent(value, k -> k.get());
-        var button = CycleButton.onOffBuilder(initial).create(x, y, 150, 20, label(name),
+        var button = CycleButton.onOffBuilder(initial).create(x, y, width, 20, label(name),
                 (control, enabled) -> switches.put(value, enabled));
         button.setTooltip(Tooltip.create(label(name.startsWith("leaf.") ? "leaves.tip" : name + ".tip")));
         addRenderableWidget(button);
     }
 
-    private void slider(int x, int y, String name, Slider option, String unit) {
+    private void slider(int x, int y, String name, Slider option, ConfigUnit unit) {
+        slider(x, y, 150, name, option, unit);
+    }
+
+    private void slider(int x, int y, int width, String name, Slider option, ConfigUnit unit) {
         int initial = numbers.computeIfAbsent(option, Slider::get);
         int span = option.max() - option.min();
-        var control = new AbstractSliderButton(x, y, 150, 20, Component.empty(), (initial - option.min()) / (double) span) {
+        var control = new AbstractSliderButton(x, y, width, 20, Component.empty(), (initial - option.min()) / (double) span) {
             { updateMessage(); }
             @Override protected void updateMessage() {
-                setMessage(label(name).copy().append("  " + numbers.get(option) + unit));
+                setMessage(label(name).copy().append("  ").append(unit.format(numbers.get(option))));
             }
             @Override protected void applyValue() {
                 numbers.put(option, option.min() + (int) Math.round(value * span / option.step()) * option.step());
@@ -55,49 +60,49 @@ public final class FoliageScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = width / 2 - 154, right = width / 2 + 4, y = height / 2 - 74;
+        int left = width / 2 - 154, right = width / 2 + 4, y = height / 2 - 70;
         if (page == Page.LEAVES) {
             int i = 0;
             for (var option : LEAVES.entrySet()) {
                 String key = option.getKey().name().toLowerCase(java.util.Locale.ROOT);
-                toggle(i % 2 == 0 ? left : right, y + 24 * (i / 2), "leaf." + key, option.getValue());
+                toggle(i % 2 == 0 ? left : right, y + 24 * (i / 2), 150, "leaf." + key, option.getValue());
                 i++;
             }
         } else if (page == Page.CANOPY) {
-            slider(left, y + 0, "density", DENSITY, "%");
-            slider(right, y + 0, "clustering", CLUSTER, "%");
-            slider(left, y + 24, "size", SIZE, "%");
-            slider(right, y + 24, "rotation", YAW, "°");
-            slider(left, y + 48, "tilt", TILT, "°");
-            slider(right, y + 48, "cherryBranches", BRANCHES, "%");
-            toggle(left, y + 72, "smallCards", SMALL_CARDS);
-            slider(right, y + 72, "branchChance", BRANCH_CHANCE, "%");
+            slider(left, y, "density", DENSITY, PERCENT);
+            slider(right, y, "clustering", CLUSTER, PERCENT);
+            slider(left, y + 22, "size", SIZE, PERCENT);
+            slider(right, y + 22, "rotation", YAW, DEGREES);
+            slider(left, y + 44, "tilt", TILT, DEGREES);
+            slider(right, y + 44, "cherryBranches", BRANCHES, PERCENT);
+            slider(left, y + 66, 308, "branchChance", BRANCH_CHANCE, PERCENT);
+            slider(left, y + 88, 308, "leafSize", LEAF_SIZE, PERCENT);
         } else {
-            toggle(left, y, "players", PLAYERS);
-            toggle(right, y, "mobs", MOBS);
-            slider(left, y + 24, "bend", BEND, "%");
-            slider(right, y + 24, "reach", REACH, "%");
-            slider(left, y + 48, "recovery", RECOVERY, " t");
-            slider(right, y + 48, "range", RANGE, "");
-            toggle(left, y + 72, "wind", WIND);
-            toggle(right, y + 72, "weather", WEATHER);
-            slider(left, y + 96, "power", POWER, "%");
-            slider(right, y + 96, "distance", DISTANCE, "");
-            toggle(width / 2 - 75, y + 120, "rain", RAIN);
+            toggle(left, y, 150, "players", PLAYERS);
+            toggle(right, y, 150, "mobs", MOBS);
+            slider(left, y + 24, "bend", BEND, PERCENT);
+            slider(right, y + 24, "reach", REACH, HUNDREDTHS_OF_A_BLOCK);
+            slider(left, y + 48, "recovery", RECOVERY, TICKS);
+            slider(right, y + 48, "range", RANGE, BLOCKS);
+            toggle(left, y + 72, 150, "wind", WIND);
+            toggle(right, y + 72, 150, "weather", WEATHER);
+            slider(left, y + 96, "power", POWER, PERCENT);
+            slider(right, y + 96, "distance", DISTANCE, BLOCKS);
+            toggle(width / 2 - 75, y + 120, 150, "rain", RAIN);
         }
         for (var tab : Page.values()) {
             var button = Button.builder(label(tab.name().toLowerCase(java.util.Locale.ROOT) + "Page"), b -> {
                 page = tab;
                 rebuildWidgets();
-            }).bounds(left + tab.ordinal() * 105, y + 146, 98, 20).build();
+            }).bounds(left + tab.ordinal() * 105, y - 34, 98, 20).build();
             button.active = tab != page;
             addRenderableWidget(button);
         }
-        int bottom = y + 170;
+        int bottom = y + 146;
         addRenderableWidget(Button.builder(label("reset"), b -> {
             for (var option : new Slider[]{BEND, REACH, RECOVERY, RANGE, POWER, DISTANCE, DENSITY,
-                    CLUSTER, SIZE, YAW, TILT, BRANCHES, BRANCH_CHANCE}) numbers.put(option, option.getDefault());
-            for (var option : new Toggle[]{PLAYERS, MOBS, WIND, WEATHER, RAIN, SMALL_CARDS})
+                    CLUSTER, SIZE, YAW, TILT, BRANCHES, BRANCH_CHANCE, LEAF_SIZE}) numbers.put(option, option.getDefault());
+            for (var option : new Toggle[]{PLAYERS, MOBS, WIND, WEATHER, RAIN})
                 switches.put(option, option.getDefault());
             LEAVES.values().forEach(option -> switches.put(option, true));
             rebuildWidgets();
@@ -122,21 +127,22 @@ public final class FoliageScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         ClientPlatform.background(this, graphics, mouseX, mouseY, partial);
         super.render(graphics, mouseX, mouseY, partial);
-        int y = height / 2 - 74;
+        int y = height / 2 - 70;
         String warning = WindShader.warning();
         graphics.drawCenteredString(font, warning == null ? title : label(warning),
-                width / 2, y - 37, warning == null ? 0xffffff : 0xffbb66);
+                width / 2, y - 47, warning == null ? 0xffffff : 0xffbb66);
         graphics.drawCenteredString(font, label(switch (page) {
             case MOTION -> "touch";
             case CANOPY -> "canopy";
             case LEAVES -> "leaves";
-        }), width / 2, y - 14, 0xb0e28d);
+        }), width / 2, y - 12, 0xb0e28d);
         if (page == Page.LEAVES) {
             graphics.drawCenteredString(font, label("leaves.hint"), width / 2, y + 125, 0xbbbbbb);
         }
         if (page == Page.CANOPY) {
-            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 99, 0xbbbbbb);
-            graphics.drawCenteredString(font, label("pack"), width / 2, y + 116, 0xbbbbbb);
+            int percent = numbers.get(LEAF_SIZE);
+            graphics.drawCenteredString(font, label(LeafSize.hint(percent)), width / 2, y + 114, LeafSize.color(percent));
+            graphics.drawCenteredString(font, label("rebuild"), width / 2, y + 128, 0xbbbbbb);
         }
     }
 }

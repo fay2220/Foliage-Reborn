@@ -15,7 +15,7 @@ JDK = Path(os.getenv('JDK25', INSTALL / 'runtime/java-runtime-epsilon/windows-x6
 PACK = {'1.21.11': [75, 0], '26.2': [88, 0], '26.3': [97, 1]}
 FORGE = {'1.21.11': '61.2.6', '26.2': '65.1.10', '26.3': '66.1.13'}
 SHARED = ('LeafSpecies OptionalLeaves SprigMeshes LeafGeometry ClientLod LodGrid ContactField ClientContacts '
-          'RainDrips LeafDrop WindLookup FoliageConfig FoliageScreen mixin/LeafRainMixin').split()
+          'RainDrips LeafDrop WindLookup FoliageConfig FoliageScreen ConfigUnit LeafSize CompatibilityRow mixin/LeafRainMixin').split()
 VERSION = dict(line.split('=', 1) for line in Path('gradle.properties').read_text().splitlines() if '=' in line)['forgeVersion']
 
 

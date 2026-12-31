@@ -14,7 +14,7 @@ import net.minecraft.core.Direction;
 import static net.minecraft.client.renderer.texture.TextureAtlasSprite.load;
 
 public final class MeshChecks {
-    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, false);
+    private static final FoliageConfig.Shape DEFAULT = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, 100, 100);
 
     private static SprigMeshes meshes(SprigMeshes.Style style) throws IOException {
         String type = style.name().toLowerCase(Locale.ROOT) + "_";
@@ -139,7 +139,7 @@ public final class MeshChecks {
         }
     }
 
-    private static final FoliageConfig.Shape SMALL = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, true);
+    private static final FoliageConfig.Shape SMALL = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, 60, 60);
 
     private static float length(BakedQuad q, int offset) {
         float sum = 0;
@@ -242,7 +242,7 @@ public final class MeshChecks {
     private static void checkChance(SprigMeshes original, boolean small) {
         String[] previous = new String[512];
         for (int percent : new int[]{0, 20, 37, 100}) {
-            var mesh = original.withShape(new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, percent, small));
+            var mesh = original.withShape(new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, percent, small ? 60 : 100, small ? 60 : 100));
             int selected = 0;
             for (int i = 0; i < previous.length; i++) {
                 String id = branchAt(mesh, i, LodGrid.Detail.FULL);
@@ -281,10 +281,12 @@ public final class MeshChecks {
     private static void checkBop() throws IOException {
         for (var tree : SprigMeshes.Bop.values()) {
             var original = bopMeshes(tree, DEFAULT);
-            var other = bopMeshes(tree, SMALL);
+            var independent = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, 60, 100);
+            var other = bopMeshes(tree, independent);
+            sizeChecks(original);
             checkChance(original, true);
             if (tree == SprigMeshes.Bop.WILLOW) checkWillow(original);
-            if (original.withShape(SMALL) != original) throw new AssertionError("Small mode leaked into BOP");
+            if (original.withShape(independent) != original) throw new AssertionError("Small mode leaked into BOP");
             barkChecks(original, other);
             var counts = new java.util.TreeMap<String, Integer>();
             var used = new java.util.HashSet<String>();
@@ -321,7 +323,63 @@ public final class MeshChecks {
         }
     }
 
+    private static void sizeChecks(SprigMeshes original) {
+        for (int size = LeafSize.MIN; size < LeafSize.NORMAL; size += LeafSize.STEP) {
+            var both = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20, size, size);
+            var independent = new FoliageConfig.Shape(100, 100, 100, 0, 0, 65, 20,
+                    original.bop == null ? size : 100, original.bop == null ? 100 : size);
+            var mesh = original.withShape(both);
+            var again = original.withShape(independent);
+            if (mesh == original || mesh.withShape(independent) != mesh) throw new AssertionError("Size scope");
+            for (var detail : LodGrid.Detail.values()) {
+                for (int i = 0; i < 128; i++) {
+                    check(sample(mesh, i, detail), sample(again, i, detail), i, 46);
+                    var mask = i % 63;
+                    var next = mesh.get(i,-49,15,0,mask,false,true,0,0,0,0,0,null,detail);
+                    var old = original.get(i,-49,15,0,mask,false,true,0,0,0,0,0,null,detail);
+                    if ((detail == LodGrid.Detail.FULL && next.size() > old.size() * 1.4)
+                            || detail == LodGrid.Detail.FAR && next.size() != old.size())
+                        throw new AssertionError("Size budget " + size + " " + detail);
+                }
+            }
+        }
+    }
+
+    private static void menuChecks() {
+        for (int i = -10; i <= 120; i++) {
+            int size = LeafSize.snap(i);
+            if (size < 50 || size > 100 || size % 10 != 0 || size != LeafSize.snap(size)
+                    || (i < 50 && size != 50) || (i >= 50 && i <= 100 && Math.abs(size - i) > 5)) throw new AssertionError("Size snapping");
+        }
+        for (int width = 304; width <= 404; width++) {
+            for (int n = 1; n <= 3; n++) {
+                var row = new CompatibilityRow(width, n);
+                for (int i = 0; i < n; i++) {
+                    if (Math.abs(row.span(i) - row.span(0)) > 1 || row.start(0) != 0
+                            || row.start(n-1) + row.span(n-1) != width
+                            || i > 0 && row.start(i) - row.start(i-1) - row.span(i-1) != 6)
+                        throw new AssertionError("Compatibility row");
+                }
+            }
+        }
+    }
+
+    private static void fingerprint(java.io.DataOutputStream stream, List<BakedQuad> quads) throws IOException {
+        stream.writeInt(quads.size());
+        for (var q : quads) {
+            stream.writeUTF(q.sprite().name());
+            stream.writeInt(q.tint());
+            stream.writeInt(q.side().ordinal());
+            stream.writeBoolean(q.shade());
+            for (int word : q.data()) stream.writeInt(word);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
+        menuChecks();
+        var smallCrc = new java.util.zip.CRC32();
+        var smallStream = new java.io.DataOutputStream(new java.util.zip.CheckedOutputStream(
+                java.io.OutputStream.nullOutputStream(), smallCrc));
         WindChecks.run();
         checkBop();
         long[][] totals = new long[3][3];
@@ -336,6 +394,8 @@ public final class MeshChecks {
             checkChance(reverse, true);
             barkChecks(forward, reverse);
             smallChecks(forward, reverse, totals);
+            sizeChecks(forward);
+            var reduced = forward.withShape(SMALL);
             var details = LodGrid.Detail.values();
             var samples = new ArrayList<List<BakedQuad>>();
             for (var detail : details) {
@@ -346,17 +406,12 @@ public final class MeshChecks {
             // Include distance changes in the reversed traversal to catch flat/full key collisions.
             for (int n = samples.size() - 1; n >= 0; n--) {
                 int i = n % 1024;
-                stream.writeInt(samples.get(n).size());
-                for (var q : samples.get(n)) {
-                    stream.writeUTF(q.sprite().name());
-                    stream.writeInt(q.tint());
-                    stream.writeInt(q.side().ordinal());
-                    stream.writeBoolean(q.shade());
-                    for (int word : q.data()) stream.writeInt(word);
-                }
+                fingerprint(stream, samples.get(n));
+                fingerprint(smallStream, sample(reduced, i, details[n / 1024]));
                 check(samples.get(n), sample(reverse, i, details[n / 1024]), i);
             }
         }
+        if (smallCrc.getValue() != 1512944862L) throw new AssertionError("60% quad stream changed");
         if (crc.getValue() != 2442765793L) throw new AssertionError("Legacy quad stream changed");
         for (var detail : LodGrid.Detail.values()) {
             var c = totals[detail.ordinal()];

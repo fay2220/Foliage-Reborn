@@ -26,8 +26,15 @@ final class FoliageConfig {
     static final Slider POWER = slider("strength", "Wind strength in percent.", 100, 0, 200, 5);
     static final Slider DISTANCE = slider("distance", "Wind fades out by this many blocks.", 96, 16, 160, 4);
     static { BUILDER.pop().push("canopy"); }
-    static final ForgeConfigSpec.BooleanValue SMALL_CARDS = BUILDER.comment(
-            "Use smaller leaf sprays. May leave more gaps and increase rendering cost.").define("smallCards", false);
+    // Keep this key until the loader has read pre-slider configs. Consume true once on load.
+    static final ForgeConfigSpec.BooleanValue LEGACY_SMALL = BUILDER.comment(
+            "Legacy migration flag. Use leafSize instead.").define("smallCards", false);
+    static final Slider LEAF_SIZE = leafSize();
+    private static Slider leafSize() {
+        return slider("leafSize", "Leaf size from 50% to 100% in steps of 10. "
+                + "100 is original, 60 matches the former small leaves mode. Low values leave gaps.",
+                LeafSize.NORMAL, LeafSize.MIN, LeafSize.NORMAL, LeafSize.STEP);
+    }
     static final Slider DENSITY = slider("density", "Optional foliage in percent.", 100, 0, 120, 5);
     static final Slider CLUSTER = slider("clustering", "Pull sprays toward the block center.", 100, 50, 150, 5);
     static final Slider SIZE = slider("size", "Outer spray size in percent.", 100, 75, 120, 5);
@@ -41,7 +48,8 @@ final class FoliageConfig {
     static final ForgeConfigSpec.BooleanValue RAIN = BUILDER.comment("Water drops from wet leaf tips during and after rain.")
             .define("enabled", true);
     static final EnumMap<SprigMeshes.Style, ForgeConfigSpec.BooleanValue> LEAVES = new EnumMap<>(SprigMeshes.Style.class);
-    static final ForgeConfigSpec.BooleanValue BOP;
+    static final ForgeConfigSpec.BooleanValue BOP, BOP_GLOBAL;
+    static final Slider BOP_SIZE;
     static final EnumMap<SprigMeshes.Bop, ForgeConfigSpec.BooleanValue> BOP_LEAVES = new EnumMap<>(SprigMeshes.Bop.class);
     static volatile Set<SprigMeshes.Bop> availableBop = Set.of();
     static {
@@ -52,27 +60,33 @@ final class FoliageConfig {
         BUILDER.pop();
         if (FoliageReborn.hasBop()) {
             BUILDER.push("biomesoplenty");
-            BOP = BUILDER.comment("Use regular Foliage Reborn sprays for supported Biomes O' Plenty leaves.")
+            BOP = BUILDER.comment("Use Foliage Reborn sprays for supported Biomes O' Plenty leaves.")
                     .define("enabled", true);
+            BOP_GLOBAL = BUILDER.comment("Follow the Canopy leaf size. Turn off to use the percentage below.")
+                    .define("useGlobalLeafSize", true);
+            BOP_SIZE = leafSize();
             for (var tree : SprigMeshes.Bop.values()) {
                 BOP_LEAVES.put(tree, BUILDER.define(tree.key, true));
             }
             BUILDER.pop();
         } else {
-            BOP = null;
+            BOP = BOP_GLOBAL = null;
+            BOP_SIZE = null;
         }
     }
 
-    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, int branchChance, boolean smallCards) {
+    record Shape(int density, int clustering, int size, int rotation, int tilt, int branches, int branchChance,
+                 int leafSize, int bopSize) {
         static Shape read() {
+            int percent = LeafSize.effective(LEAF_SIZE.get());
             return new Shape(DENSITY.get(), CLUSTER.get(), SIZE.get(), YAW.get(), TILT.get(), BRANCHES.get(), BRANCH_CHANCE.get(),
-                    Boolean.parseBoolean(System.getProperty("foliagereborn.smallCards", Boolean.toString(SMALL_CARDS.get()))));
+                    percent, BOP_GLOBAL != null && !BOP_GLOBAL.get() ? BOP_SIZE.get() : percent);
         }
     }
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
     record Slider(ForgeConfigSpec.IntValue value, int min, int max, int step) {
-        int get() { return value.get(); }
+        int get() { return this == LEAF_SIZE || this == BOP_SIZE ? LeafSize.snap(value.get()) : value.get(); }
     }
 
     private static Slider slider(String key, String description, int initial, int min, int max, int step) {

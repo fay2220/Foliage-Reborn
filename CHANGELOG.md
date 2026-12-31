@@ -1,3 +1,12 @@
+## v1.5.1 — Leaf Size & Compatibility
+
+- Choose **Canopy → Leaf size** from 50% to 100% in steps of 10. Vanilla trees keep their previous look at 100% (original) and 60% (small). The old Small cards setting migrates to 60%. Preview values below 50% move to 50%.
+- On Forge and NeoForge 1.21.1, Biomes O' Plenty follows the global size by default. Turn off **Use global size** to set a separate percentage.
+- The **Compatibility** row only shows supported integrations that are available. Updated English and Thai labels show recovery time in seconds and distances in blocks.
+- Fixed the NeoForge 1.21.1 build skipping Biomes O' Plenty. It now includes the models and textures for all 21 supported leaf types in BOP 21.1.0.14, plus individual switches.
+- Added NeoForge support for Sodium 0.8.15 terrain motion and Iris 1.8.14-beta.1 contact effects with QuietLight Phase 1. The shader pack controls wind when active.
+- Smaller leaves let more light through. Nearby foliage can use more geometry. Trunk joins and snow supports keep a minimum size.
+
 ## v1.5.0 — Biomes O' Plenty & Branch Chance
 
 Available for Forge on Minecraft **1.20.1, 1.21.1, 1.21.11, 26.2 and 26.3**.

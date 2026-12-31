@@ -72,18 +72,27 @@ public final class WindShader {
     }
 
     public static String inject(String source, boolean embeddium) {
+        return inject(source, embeddium, "float(_vert_tex_light_coord.y)");
+    }
+
+    public static String injectSodium(String source) {
+        // Sodium decodes lightmap coordinates to normalized UVs before the terrain pass.
+        return inject(source, true, "_vert_tex_light_coord.y * 256.0");
+    }
+
+    private static String inject(String source, boolean embeddium, String skyLight) {
         if (DISABLED || source == null) return source;
         String position = embeddium ? "vec3 position = _vert_position + translation;" : "vec3 pos = Position + ChunkOffset;";
         int main = source.indexOf("void main() {");
         int offset = source.indexOf(position);
         if (main < 0 || offset < main || source.contains("frWind")) return source;
         String call = embeddium
-                ? "position += frWind(position, _vert_tex_diffuse_coord, float(_vert_tex_light_coord.y));"
+                ? "position += frWind(position, _vert_tex_diffuse_coord, " + skyLight + ");"
                 : "pos += frWind(pos, UV0, float(UV2.y));";
         return insert(source, main, offset + position.length(), call);
     }
 
-    // Oculus has already translated the pack to Embeddium's vertex layout.
+    // Iris or Oculus has already translated the pack to the chunk vertex layout.
     // Move the decoded vertex before the pack reads it, with built-in wind off.
     public static String injectPack(String source) {
         if (DISABLED || source == null || source.contains("frWind")
